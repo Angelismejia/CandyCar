@@ -15,3 +15,6 @@ certs/
 # Datos del servidor (cuentas, chats): nunca al repositorio
 apps/server/data/
 certs/
+
+# Carpetas de trabajo de generacion de imagenes
+tmp/
