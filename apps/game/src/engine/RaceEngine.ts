@@ -1,0 +1,719 @@
+/**
+ * El motor de carrera: une fisica, render, camara, efectos y entradas.
+ *
+ * Decision de arquitectura importante: React NO se entera de cada frame.
+ * El bucle de juego corre aqui, imperativo, a 60 fps; cada ~100 ms publica una
+ * foto del estado (`HudSnapshot`) y solo entonces React vuelve a pintar el HUD.
+ * Si el HUD se redibujara 60 veces por segundo con React, el recolector de
+ * basura y el diffing del DOM se comerian el presupuesto de frame.
+ */
+
+import * as THREE from 'three';
+import {
+  MS_TO_KMH,
+  getCharacter,
+  getTrack,
+  getTrackGeometry,
+  hashString,
+  type CharacterId,
+  type Difficulty,
+  type InputState,
+  type ItemId,
+  type RacePhase,
+  type TrackId,
+} from '@candy-car/shared';
+import { RaceSimulation, type RacerSetup } from '@candy-car/physics';
+
+import { buildTrackVisual, type TrackVisual } from '../three/trackMesh.js';
+import { buildEnvironment, type EnvironmentHandle } from '../three/environment.js';
+import { KartModel } from '../three/kart.js';
+import { ParticleSystem, SpeedLines } from '../three/effects.js';
+import { PickupsVisual } from '../three/pickupsMesh.js';
+import { ObstaclesVisual } from '../three/obstaclesMesh.js';
+import { ChaseCamera, type CameraMode } from '../three/camera.js';
+import { InputManager } from '../input/localInput.js';
+import type { CarreraOnline, CorredorOnline } from '../net/carreraOnline.js';
+
+export interface MinimapPoint {
+  x: number;
+  y: number;
+}
+
+export interface StandingRow {
+  racerId: string;
+  name: string;
+  characterId: string;
+  position: number;
+  lap: number;
+  finished: boolean;
+  isPlayer: boolean;
+  color: string;
+}
+
+/** Un corredor tal y como lo necesita el motor para dibujar. */
+interface VistaCorredor {
+  id: string;
+  name: string;
+  kind: 'humano' | 'bot';
+  characterId: string;
+  kartColor: number;
+  state: import('@candy-car/shared').VehicleState;
+  projection: import('@candy-car/shared').TrackProjection;
+  lap: number;
+  position: number;
+  coins: number;
+  finished: boolean;
+  maxSpeed: number;
+  item: ItemId | null;
+}
+
+export interface HudSnapshot {
+  phase: RacePhase;
+  countdown: number;
+  position: number;
+  totalRacers: number;
+  lap: number;
+  totalLaps: number;
+  speedKmh: number;
+  raceTimeMs: number;
+  lastLapMs: number | null;
+  bestLapMs: number | null;
+  nitro: number;
+  driftCharge: number;
+  boosting: boolean;
+  screenSplatter: number;
+  wrongWay: boolean;
+  offRoad: boolean;
+  cameraMode: CameraMode;
+  /** Objeto que lleva el jugador, o null. */
+  item: ItemId | null;
+  /** Monedas recogidas en esta carrera. */
+  coins: number;
+  /** true mientras el escudo esté activo. */
+  shield: boolean;
+  standings: StandingRow[];
+  /** Posiciones normalizadas 0..1 para el minimapa. */
+  blips: { x: number; y: number; color: string; isPlayer: boolean }[];
+  fps: number;
+}
+
+export interface RaceEngineOptions {
+  trackId: TrackId;
+  laps: number;
+  playerName: string;
+  playerCharacter: CharacterId;
+  playerKartColor: number;
+  botCount: number;
+  difficulty: Difficulty;
+  /** Modo libre y entrenamiento arrancan sin cuenta atras. */
+  skipCountdown?: boolean;
+  /** Personajes que usaran los bots, en orden. */
+  botCharacters?: CharacterId[];
+  /**
+   * Carrera online ya montada. Si viene, el motor no simula nada por su
+   * cuenta: la verdad la pone el servidor y aquí solo se predice el kart
+   * propio y se dibuja a los demás.
+   */
+  online?: CarreraOnline;
+}
+
+const BOT_NAMES = [
+  'Lola',
+  'Rafa',
+  'Nina',
+  'Teo',
+  'Bebo',
+  'Yari',
+  'Kiko',
+  'Dani',
+  'Mia',
+  'Juancho',
+];
+
+export class RaceEngine {
+  readonly simulation: RaceSimulation;
+  readonly playerId = 'jugador-1';
+
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private hudScene = new THREE.Scene();
+  private hudCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private chase: ChaseCamera;
+  private trackVisual: TrackVisual;
+  private environment: EnvironmentHandle;
+  private particles = new ParticleSystem();
+  private pickups: PickupsVisual;
+  private obstacles: ObstaclesVisual;
+  private speedLines = new SpeedLines();
+  private karts = new Map<string, KartModel>();
+  private input = new InputManager();
+  private obstacleAudio: AudioContext | null = null;
+  private readonly heardObstacleHits = new Set<string>();
+
+  private rafId = 0;
+  private lastTime = 0;
+  private running = false;
+  private paused = false;
+  private hudTimer = 0;
+  private fpsAccum = 0;
+  private fpsFrames = 0;
+  private fps = 60;
+  private driftSparkTimer = 0;
+
+  /** Limites del circuito para normalizar el minimapa. */
+  private bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  readonly minimapPath: MinimapPoint[];
+
+  private hudListeners = new Set<(s: HudSnapshot) => void>();
+  private finishListeners = new Set<() => void>();
+  private resizeObserver: ResizeObserver | null = null;
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private options: RaceEngineOptions,
+  ) {
+    const trackDef = getTrack(options.trackId);
+    const track = getTrackGeometry(trackDef);
+
+    // --- Pilotos --------------------------------------------------------
+    const racers: RacerSetup[] = [
+      {
+        id: this.playerId,
+        name: options.playerName,
+        kind: 'humano',
+        characterId: options.playerCharacter,
+        kartColor: options.playerKartColor,
+        difficulty: options.difficulty,
+      },
+    ];
+    const botChars: CharacterId[] =
+      options.botCharacters && options.botCharacters.length > 0
+        ? options.botCharacters
+        : (['mandy', 'andy', 'caily', 'luna', 'sol', 'candy', 'mandy'] as CharacterId[]);
+    for (let i = 0; i < options.botCount; i++) {
+      racers.push({
+        id: `bot-${i + 1}`,
+        name: BOT_NAMES[i % BOT_NAMES.length]!,
+        kind: 'bot',
+        characterId: botChars[i % botChars.length]!,
+        kartColor: (i + 1) % 4,
+        difficulty: options.difficulty,
+      });
+    }
+
+    this.simulation = new RaceSimulation({
+      trackId: options.trackId,
+      laps: options.laps,
+      racers,
+      seed: hashString(options.trackId) + racers.length,
+      skipCountdown: options.skipCountdown,
+    });
+
+    // --- Render ----------------------------------------------------------
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.autoClear = false;
+
+    this.chase = new ChaseCamera(canvas.clientWidth / Math.max(canvas.clientHeight, 1));
+
+    this.trackVisual = buildTrackVisual(track);
+    this.scene.add(this.trackVisual.group);
+    this.environment = buildEnvironment(this.scene, track);
+    this.scene.add(this.particles.points);
+
+    // Cajas de objeto, monedas y obstáculos.
+    this.pickups = new PickupsVisual(this.simulation.cajas, this.simulation.monedas);
+    this.scene.add(this.pickups.group);
+    this.obstacles = new ObstaclesVisual(this.simulation.track, this.simulation.trackObstacles);
+    this.scene.add(this.obstacles.group);
+    this.hudScene.add(this.speedLines.mesh);
+
+    // --- Karts ------------------------------------------------------------
+    for (const racer of this.vista()) {
+      const character = getCharacter(racer.characterId);
+      const model = new KartModel(character, racer.kartColor);
+      this.scene.add(model.group);
+      this.karts.set(racer.id, model);
+    }
+
+    // --- Minimapa ---------------------------------------------------------
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const s of track.samples) {
+      minX = Math.min(minX, s.position.x);
+      maxX = Math.max(maxX, s.position.x);
+      minZ = Math.min(minZ, s.position.z);
+      maxZ = Math.max(maxZ, s.position.z);
+    }
+    this.bounds = { minX, maxX, minZ, maxZ };
+    const step = Math.max(1, Math.floor(track.samples.length / 160));
+    this.minimapPath = [];
+    for (let i = 0; i < track.samples.length; i += step) {
+      const s = track.samples[i]!;
+      this.minimapPath.push(this.normalise(s.position.x, s.position.z));
+    }
+
+    this.input.attach();
+    this.handleResize();
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(canvas);
+  }
+
+  private normalise(x: number, z: number): MinimapPoint {
+    const { minX, maxX, minZ, maxZ } = this.bounds;
+    const spanX = Math.max(maxX - minX, 1);
+    const spanZ = Math.max(maxZ - minZ, 1);
+    const span = Math.max(spanX, spanZ);
+    // Mismo divisor en los dos ejes: el circuito no sale deformado.
+    return {
+      x: (x - minX) / span + (1 - spanX / span) / 2,
+      y: (z - minZ) / span + (1 - spanZ / span) / 2,
+    };
+  }
+
+  private handleResize(): void {
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.chase.resize(w / Math.max(h, 1));
+  }
+
+  onHud(cb: (s: HudSnapshot) => void): () => void {
+    this.hudListeners.add(cb);
+    return () => this.hudListeners.delete(cb);
+  }
+
+  onFinish(cb: () => void): () => void {
+    this.finishListeners.add(cb);
+    return () => this.finishListeners.delete(cb);
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+  }
+
+  get isPaused(): boolean {
+    return this.paused;
+  }
+
+  setCameraMode(mode: CameraMode): void {
+    this.chase.setMode(mode);
+  }
+
+  /**
+   * Entrada que llega de fuera del teclado (el volante del telefono).
+   *
+   * El motor no sabe nada de WebSockets: alguien de fuera le pasa un
+   * `InputState` y ya. Por eso el mismo motor sirve para teclado, mando de
+   * consola, telefono y, en el Hito 3, para las entradas que llegan por red.
+   */
+  setExternalInput(input: InputState | null): void {
+    this.input.setExternalInput(input);
+  }
+
+  start(): void {
+    if (this.running) return;
+    this.running = true;
+    this.lastTime = performance.now();
+    const loop = (now: number): void => {
+      if (!this.running) return;
+      const dt = Math.min((now - this.lastTime) / 1000, 0.1);
+      this.lastTime = now;
+      this.frame(dt);
+      this.rafId = requestAnimationFrame(loop);
+    };
+    this.rafId = requestAnimationFrame(loop);
+  }
+
+  stop(): void {
+    this.running = false;
+    cancelAnimationFrame(this.rafId);
+  }
+
+  /**
+   * Vista uniforme de los corredores.
+   *
+   * El motor dibuja igual una carrera local que una online; lo único que
+   * cambia es de dónde salen los datos. Esta función los normaliza para que
+   * el resto del código no tenga que preguntarse en qué modo está.
+   */
+  private vista(): VistaCorredor[] {
+    const online = this.options.online;
+    if (online) {
+      return online.corredores.map((c: CorredorOnline) => ({
+        id: c.id,
+        name: c.name,
+        kind: c.kind,
+        characterId: c.characterId,
+        kartColor: c.kartColor,
+        state: c.sim.state,
+        projection: c.sim.projection,
+        lap: c.lap,
+        position: c.position,
+        coins: c.coins,
+        finished: c.terminado,
+        maxSpeed: c.tuning.maxSpeed,
+        item: null,
+      }));
+    }
+    return this.simulation.racers.map((r) => ({
+      id: r.setup.id,
+      name: r.setup.name,
+      kind: r.setup.kind,
+      characterId: r.setup.characterId,
+      kartColor: r.setup.kartColor,
+      state: r.sim.state,
+      projection: r.sim.projection,
+      lap: r.progress.lap,
+      position: r.progress.position,
+      coins: r.progress.coins,
+      finished: r.progress.finished,
+      maxSpeed: r.tuning.maxSpeed,
+      item: r.item,
+    }));
+  }
+
+  private player(): VistaCorredor {
+    const v = this.vista();
+    return v.find((c) => c.id === this.playerId) ?? v[0]!;
+  }
+
+  /** Fase, cuenta atrás y cronómetro, vengan de donde vengan. */
+  private reloj(): { phase: RacePhase; countdown: number; raceTimeMs: number; elapsed: number } {
+    const o = this.options.online;
+    if (o) {
+      return { phase: o.fase, countdown: o.cuenta, raceTimeMs: o.raceTimeMs, elapsed: o.elapsed };
+    }
+    const s = this.simulation;
+    return {
+      phase: s.phase,
+      countdown: s.countdown,
+      raceTimeMs: s.raceTimeMs,
+      elapsed: s.elapsed,
+    };
+  }
+
+  private frame(dt: number): void {
+    // --- Acciones de una pulsacion -------------------------------------
+    for (const action of this.input.drainActions()) {
+      if (action === 'camara') this.chase.cycleMode();
+      if (action === 'pausa') this.paused = !this.paused;
+    }
+
+    const player = this.player();
+
+    const online = this.options.online;
+
+    if (!this.paused) {
+      const input = this.input.poll(dt);
+      if (online) {
+        // Online: la verdad la pone el servidor. Aquí solo se predice.
+        online.avanzar(dt, input);
+      } else {
+        this.simulation.setInput(this.playerId, input);
+        this.simulation.advance(dt);
+        this.handleEvents();
+      }
+    }
+
+    const time = this.reloj().raceTimeMs / 1000;
+    if (online) this.playOnlineObstacleImpacts(online);
+
+    // --- Modelos 3D -------------------------------------------------------
+    for (const racer of this.vista()) {
+      const model = this.karts.get(racer.id);
+      if (!model) continue;
+      model.update(racer.state, dt, time);
+      if (!this.paused) this.emitEffects(racer, dt);
+    }
+
+    // --- Camara y efectos de pantalla --------------------------------------
+    this.chase.update(player.state, dt, player.maxSpeed);
+    this.environment.update(dt, time, this.chase.camera.position);
+    this.pickups.update(
+      time,
+      online ? online.peligros : this.simulation.peligros,
+      online ? { cajas: online.cajasOcultas, monedas: online.monedasOcultas } : undefined,
+    );
+    this.obstacles.update(time);
+    this.particles.update(dt);
+
+    const speedRatio = Math.abs(player.state.speed) / player.maxSpeed;
+    const boostExtra = player.state.boostTime > 0 ? 0.45 : 0;
+    this.speedLines.update(Math.max(0, speedRatio - 0.62) * 2.2 + boostExtra, time);
+
+    // --- Dibujar -----------------------------------------------------------
+    this.renderer.clear();
+    this.renderer.render(this.scene, this.chase.camera);
+    this.renderer.clearDepth();
+    this.renderer.render(this.hudScene, this.hudCamera);
+
+    // --- Medir fps y publicar el HUD ---------------------------------------
+    this.fpsAccum += dt;
+    this.fpsFrames++;
+    if (this.fpsAccum >= 0.5) {
+      this.fps = this.fpsFrames / this.fpsAccum;
+      this.fpsAccum = 0;
+      this.fpsFrames = 0;
+    }
+
+    this.hudTimer += dt;
+    if (this.hudTimer >= 0.1) {
+      this.hudTimer = 0;
+      this.publishHud();
+      if (online && online.fase === 'terminada') {
+        for (const cb of this.finishListeners) cb();
+      }
+    }
+  }
+
+  private handleEvents(): void {
+    for (const ev of this.simulation.drainEvents()) {
+      const isPlayer = ev.racerId === this.playerId;
+      switch (ev.type) {
+        case 'mini-turbo':
+        case 'turbo':
+          if (isPlayer) this.chase.addShake(0.25);
+          break;
+        case 'aterrizaje':
+          if (isPlayer) this.chase.addShake(0.4);
+          break;
+        case 'golpe':
+          if (isPlayer) this.chase.addShake(0.85);
+          this.reventar(ev.racerId, '#ffffff');
+          break;
+        case 'escudo-roto':
+          this.reventar(ev.racerId, '#4de3ff');
+          break;
+        case 'objeto-recogido':
+          this.reventar(ev.racerId, '#ff7ab8');
+          break;
+        case 'menta-recogida':
+          this.reventar(ev.racerId, '#8cf2b2');
+          if (isPlayer) this.chase.addShake(0.12);
+          break;
+        case 'obstaculo-golpe':
+          this.reventar(ev.racerId, '#ffd078');
+          this.playObstacleSound();
+          if (isPlayer) this.chase.addShake(0.32);
+          break;
+        case 'meta':
+          if (isPlayer) {
+            for (const cb of this.finishListeners) cb();
+          }
+          break;
+        default:
+          break;
+      }
+    }
+    if (this.simulation.phase === 'terminada') {
+      for (const cb of this.finishListeners) cb();
+    }
+  }
+
+  private playObstacleSound(): void {
+    try {
+      if (!window.AudioContext) return;
+      const context = this.obstacleAudio ?? (this.obstacleAudio = new window.AudioContext());
+      if (context.state === 'suspended') void context.resume();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(360, context.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(125, context.currentTime + 0.14);
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.16, context.currentTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.16);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.17);
+      oscillator.onended = () => { gain.disconnect(); oscillator.disconnect(); };
+    } catch {
+      // Some mobile browsers keep audio locked until the player gestures.
+    }
+  }
+
+  private playOnlineObstacleImpacts(online: CarreraOnline): void {
+    for (const hit of online.obstacleHits) {
+      const key = `${hit.racerIndex}:${hit.obstacleId}:${hit.timeMs}`;
+      if (this.heardObstacleHits.has(key)) continue;
+      this.heardObstacleHits.add(key);
+      const racer = this.vista()[hit.racerIndex];
+      if (!racer) continue;
+      this.reventar(racer.id, '#ffd078');
+      this.playObstacleSound();
+      if (racer.id === this.playerId) this.chase.addShake(0.32);
+    }
+    if (this.heardObstacleHits.size > 256) this.heardObstacleHits.clear();
+  }
+
+  /** Estallido de partículas sobre un kart: golpes, escudos, recogidas. */
+  private reventar(racerId: string | undefined, color: string): void {
+    if (!racerId) return;
+    const racer = this.vista().find((c) => c.id === racerId);
+    if (!racer) return;
+    const p = racer.state.position;
+    const c = new THREE.Color(color);
+    for (let i = 0; i < 14; i++) {
+      this.particles.spawn(p.x, p.y + 1, p.z, 'golpe', { color: c });
+    }
+  }
+
+  /** Chispas de derrape, polvo de tierra y fuego del turbo. */
+  private emitEffects(racer: VistaCorredor, dt: number): void {
+    const st = racer.state;
+    const model = this.karts.get(racer.id);
+    if (!model) return;
+
+    const backX = st.position.x - Math.sin(st.yaw) * 1.2;
+    const backZ = st.position.z - Math.cos(st.yaw) * 1.2;
+    const rightX = Math.cos(st.yaw);
+    const rightZ = -Math.sin(st.yaw);
+
+    // Chispas de derrape: el color indica cuanto mini-turbo llevas cargado.
+    if (st.drifting && !st.airborne) {
+      this.driftSparkTimer += dt;
+      if (this.driftSparkTimer > 0.016) {
+        this.driftSparkTimer = 0;
+        const color =
+          st.driftCharge > 0.85
+            ? new THREE.Color('#7cc8ff')
+            : st.driftCharge > 0.45
+              ? new THREE.Color('#ffd166')
+              : new THREE.Color('#fff0f7');
+        for (const side of [-1, 1]) {
+          this.particles.spawn(
+            backX + rightX * side * 0.85,
+            st.position.y + 0.18,
+            backZ + rightZ * side * 0.85,
+            'chispa',
+            { color, vx: -rightX * side * 2.5, vz: -rightZ * side * 2.5 },
+          );
+        }
+      }
+    }
+
+    // Polvo al pisar fuera del asfalto.
+    if (st.offRoad && Math.abs(st.speed) > 5 && !st.airborne && Math.random() < 0.6) {
+      this.particles.spawn(backX, st.position.y + 0.1, backZ, 'polvo', {
+        vy: 1.2,
+      });
+    }
+
+    // Fuego del turbo.
+    if (st.boostTime > 0 && Math.random() < 0.9) {
+      this.particles.spawn(
+        backX - Math.sin(st.yaw) * 0.4,
+        st.position.y + 0.45,
+        backZ - Math.cos(st.yaw) * 0.4,
+        'turbo',
+        {
+          vx: -Math.sin(st.yaw) * 6,
+          vz: -Math.cos(st.yaw) * 6,
+        },
+      );
+    }
+  }
+
+  private publishHud(): void {
+    const corredores = this.vista();
+    const player = this.player();
+    const st = player.state;
+    const { phase, countdown, raceTimeMs } = this.reloj();
+
+    const standings: StandingRow[] = [...corredores]
+      .sort((a, b) => a.position - b.position)
+      .map((r) => {
+        const character = getCharacter(r.characterId);
+        return {
+          racerId: r.id,
+          name: r.name,
+          characterId: r.characterId,
+          position: r.position,
+          lap: r.lap,
+          finished: r.finished,
+          isPlayer: r.id === this.playerId,
+          color: character.kartColors[r.kartColor % character.kartColors.length]!,
+        };
+      });
+
+    const blips = corredores.map((r) => {
+      const p = this.normalise(r.state.position.x, r.state.position.z);
+      const character = getCharacter(r.characterId);
+      return {
+        x: p.x,
+        y: p.y,
+        color: character.kartColors[r.kartColor % character.kartColors.length]!,
+        isPlayer: r.id === this.playerId,
+      };
+    });
+
+    // Los tiempos por vuelta solo existen en la simulación local; online los
+    // manda el servidor al terminar.
+    const propio = this.options.online ? null : this.simulation.getRacer(this.playerId);
+    const lapTimes = propio?.progress.lapTimes ?? [];
+
+    const snapshot: HudSnapshot = {
+      phase,
+      countdown,
+      position: player.position,
+      totalRacers: corredores.length,
+      lap: Math.min(player.lap, this.simulation.laps),
+      totalLaps: this.simulation.laps,
+      speedKmh: Math.max(0, st.speed * MS_TO_KMH),
+      raceTimeMs,
+      lastLapMs: lapTimes.length > 0 ? lapTimes[lapTimes.length - 1]! : null,
+      bestLapMs: propio?.progress.bestLapTime ?? null,
+      nitro: st.nitro,
+      driftCharge: st.drifting ? st.driftCharge : 0,
+      boosting: st.boostTime > 0,
+      screenSplatter: Math.min(1, st.screenSplatterTime / 0.55),
+      wrongWay: this.isWrongWay(player),
+      offRoad: st.offRoad,
+      cameraMode: this.chase.mode,
+      item: player.item,
+      coins: player.coins,
+      shield: st.shieldTime > 0,
+      standings,
+      blips,
+      fps: this.fps,
+    };
+
+    for (const cb of this.hudListeners) cb(snapshot);
+  }
+
+  private isWrongWay(racer: VistaCorredor): boolean {
+    const facing = Math.cos(racer.state.yaw - racer.projection.yaw);
+    return facing < -0.35 && racer.state.speed > 4;
+  }
+
+  dispose(): void {
+    this.stop();
+    this.resizeObserver?.disconnect();
+    this.input.dispose();
+    if (this.obstacleAudio) void this.obstacleAudio.close();
+    for (const kart of this.karts.values()) kart.dispose();
+    this.karts.clear();
+    this.pickups.dispose();
+    this.obstacles.dispose();
+    this.particles.dispose();
+    this.speedLines.dispose();
+    this.environment.dispose();
+    this.trackVisual.dispose();
+    this.trackVisual.group.removeFromParent();
+    this.renderer.dispose();
+    this.hudListeners.clear();
+    this.finishListeners.clear();
+  }
+}
