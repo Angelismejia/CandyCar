@@ -82,6 +82,8 @@ export interface VehicleState {
   shieldTime: number;
   /** Segundos con el agarre reducido (manchas de chocolate, hielo). */
   lowGripTime: number;
+  /** Seconds of mint glaze covering the local driver's view. */
+  screenSplatterTime: number;
   /** true mientras el kart vuela con el planeador desplegado. */
   gliding: boolean;
 }

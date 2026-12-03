@@ -173,7 +173,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   },
   {
     id: 'luna',
-    name: 'Luna',
+    name: 'Ashley',
     tagline: 'Nada la saca de la pista',
     specialty: 'Defensa',
     personality: 'Misteriosa y estratégica',
@@ -200,7 +200,7 @@ export const CHARACTERS: CharacterDefinition[] = [
   },
   {
     id: 'sol',
-    name: 'Sol',
+    name: 'Karl',
     tagline: 'Aguanta el turbo más que nadie',
     specialty: 'Resistencia y turbo',
     personality: 'Alegre y sin miedo',
