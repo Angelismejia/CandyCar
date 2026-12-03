@@ -1,0 +1,176 @@
+/**
+ * Camaras de carrera.
+ *
+ * La camara de persecucion es la que mas trabajo tiene: si la pegas rigida
+ * detras del kart, el juego marea; si la sueltas demasiado, pierdes la
+ * sensacion de control. La receta de aqui es:
+ *
+ *   1. Calcular una posicion ideal detras del kart.
+ *   2. Acercarse a ella con suavizado exponencial (independiente del framerate).
+ *   3. Mirar a un punto POR DELANTE del kart, no al kart.
+ *   4. Abrir el angulo de vision con la velocidad.
+ *   5. Mientras derrapas, inclinarse hacia el lado del derrape.
+ */
+
+import * as THREE from 'three';
+import { clamp, damp, type VehicleState } from '@candy-car/shared';
+
+export type CameraMode = 'persecucion' | 'cabina' | 'cinematica' | 'espectador';
+
+export const CAMERA_MODE_LABELS: Record<CameraMode, string> = {
+  persecucion: 'Persecución',
+  cabina: 'Cabina',
+  cinematica: 'Cinemática',
+  espectador: 'Espectador',
+};
+
+export const CAMERA_MODE_ORDER: CameraMode[] = [
+  'persecucion',
+  'cabina',
+  'cinematica',
+  'espectador',
+];
+
+const BASE_FOV = 68;
+
+export class ChaseCamera {
+  readonly camera: THREE.PerspectiveCamera;
+  mode: CameraMode = 'persecucion';
+
+  private position = new THREE.Vector3();
+  private lookAt = new THREE.Vector3();
+  private initialised = false;
+  private shake = 0;
+  private orbitAngle = 0;
+
+  constructor(aspect: number) {
+    this.camera = new THREE.PerspectiveCamera(BASE_FOV, aspect, 0.3, 3000);
+  }
+
+  setMode(mode: CameraMode): void {
+    this.mode = mode;
+    this.initialised = false;
+  }
+
+  cycleMode(): CameraMode {
+    const i = CAMERA_MODE_ORDER.indexOf(this.mode);
+    this.setMode(CAMERA_MODE_ORDER[(i + 1) % CAMERA_MODE_ORDER.length]!);
+    return this.mode;
+  }
+
+  /** Sacude la camara: choques, aterrizajes fuertes. */
+  addShake(amount: number): void {
+    this.shake = Math.min(1.2, this.shake + amount);
+  }
+
+  resize(aspect: number): void {
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+  }
+
+  update(state: VehicleState, dt: number, maxSpeed: number): void {
+    const speedRatio = clamp(Math.abs(state.speed) / maxSpeed, 0, 1.3);
+    const pos = state.position;
+
+    const fwd = new THREE.Vector3(Math.sin(state.yaw), 0, Math.cos(state.yaw));
+    const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+
+    let desiredPos: THREE.Vector3;
+    let desiredLook: THREE.Vector3;
+    let smoothing = 0.0015;
+    let fov = BASE_FOV;
+
+    switch (this.mode) {
+      case 'cabina': {
+        // A la altura de los ojos del piloto, ligeramente a la izquierda.
+        desiredPos = new THREE.Vector3(pos.x, pos.y + 1.35, pos.z)
+          .add(fwd.clone().multiplyScalar(-0.1))
+          .add(right.clone().multiplyScalar(-0.12));
+        desiredLook = new THREE.Vector3(pos.x, pos.y + 1.2, pos.z).add(
+          fwd.clone().multiplyScalar(18),
+        );
+        smoothing = 0.00002; // casi rigida: es la cabeza del piloto
+        fov = BASE_FOV + speedRatio * 12;
+        break;
+      }
+      case 'cinematica': {
+        // Orbita lenta alrededor del kart, para menus y repeticiones.
+        this.orbitAngle += dt * 0.35;
+        const radius = 12;
+        desiredPos = new THREE.Vector3(
+          pos.x + Math.cos(this.orbitAngle) * radius,
+          pos.y + 4.5,
+          pos.z + Math.sin(this.orbitAngle) * radius,
+        );
+        desiredLook = new THREE.Vector3(pos.x, pos.y + 1.2, pos.z);
+        smoothing = 0.02;
+        fov = 52;
+        break;
+      }
+      case 'espectador': {
+        desiredPos = new THREE.Vector3(pos.x, pos.y + 26, pos.z).add(
+          fwd.clone().multiplyScalar(-16),
+        );
+        desiredLook = new THREE.Vector3(pos.x, pos.y, pos.z).add(fwd.clone().multiplyScalar(10));
+        smoothing = 0.004;
+        fov = 60;
+        break;
+      }
+      default: {
+        // Persecucion: mas lejos y mas baja cuanto mas rapido vas.
+        const distance = 8.2 + speedRatio * 2.6;
+        const height = 3.5 + speedRatio * 0.5;
+        // Al derrapar la camara se queda un poco "por detras" del giro, lo que
+        // hace que el derrape se vea espectacular.
+        const driftOffset = state.drifting ? -Math.sign(state.steerAngle) * 1.8 : 0;
+        desiredPos = new THREE.Vector3(pos.x, pos.y + height, pos.z)
+          .add(fwd.clone().multiplyScalar(-distance))
+          .add(right.clone().multiplyScalar(driftOffset));
+        desiredLook = new THREE.Vector3(pos.x, pos.y + 1.3, pos.z).add(
+          fwd.clone().multiplyScalar(9 + speedRatio * 5),
+        );
+        smoothing = 0.0009;
+        fov = BASE_FOV + speedRatio * 14 + (state.boostTime > 0 ? 6 : 0);
+        break;
+      }
+    }
+
+    if (!this.initialised) {
+      this.position.copy(desiredPos);
+      this.lookAt.copy(desiredLook);
+      this.initialised = true;
+    } else {
+      this.position.x = damp(this.position.x, desiredPos.x, smoothing, dt);
+      this.position.y = damp(this.position.y, desiredPos.y, smoothing, dt);
+      this.position.z = damp(this.position.z, desiredPos.z, smoothing, dt);
+      this.lookAt.x = damp(this.lookAt.x, desiredLook.x, smoothing * 0.5, dt);
+      this.lookAt.y = damp(this.lookAt.y, desiredLook.y, smoothing * 0.5, dt);
+      this.lookAt.z = damp(this.lookAt.z, desiredLook.z, smoothing * 0.5, dt);
+    }
+
+    // Sacudida: ruido que decae rapido.
+    if (this.shake > 0.001) {
+      this.shake = Math.max(0, this.shake - dt * 2.4);
+      const s = this.shake * 0.35;
+      this.camera.position.set(
+        this.position.x + (Math.random() - 0.5) * s,
+        this.position.y + (Math.random() - 0.5) * s,
+        this.position.z + (Math.random() - 0.5) * s,
+      );
+    } else {
+      this.camera.position.copy(this.position);
+    }
+
+    this.camera.lookAt(this.lookAt);
+
+    // Inclinar el horizonte un poco al derrapar: truco clasico de kart.
+    if (this.mode === 'persecucion' || this.mode === 'cabina') {
+      const tilt = state.drifting ? -state.steerAngle * 0.1 : -state.steerAngle * 0.03;
+      this.camera.rotateZ(tilt);
+    }
+
+    const targetFov = fov;
+    this.camera.fov = damp(this.camera.fov, targetFov, 0.02, dt);
+    this.camera.updateProjectionMatrix();
+  }
+}
