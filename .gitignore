@@ -20,7 +20,12 @@ certs/
 tmp/
 
 # La configuracion de produccion si se versiona: no contiene secretos
-!.env.production
+# Los .env de produccion los genera el despliegue pidiendole la configuracion
+# a Firebase (scripts/escribir-env-firebase.mjs). No se guardan aqui: los
+# escaneres de secretos no distinguen una clave web de Firebase de una de
+# servidor y abren alertas que recomiendan revocarla, lo que romperia el juego.
+.env.production
+.env.production.local
 
 # Datos del servidor local (cuentas, chats): NUNCA al repositorio
 data/

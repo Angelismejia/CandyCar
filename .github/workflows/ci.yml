@@ -29,6 +29,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PROYECTO_FIREBASE: candy-car-39eec
+  SERVIDOR_CARRERAS: https://candycar.onrender.com
+
 jobs:
   # ---------------------------------------------------------------------------
   comprobar:
@@ -60,21 +64,11 @@ jobs:
       - name: Pasar los tests
         run: npm test
 
-      - name: Compilar los clientes
+      # Se compila SIN la configuración de Firebase, a propósito: comprueba de
+      # paso que el juego sigue compilando y arrancando sin cuentas, que es
+      # como lo encuentra cualquiera que clone el repositorio.
+      - name: Compilar sin configurar nada
         run: npm run build:clientes
-
-      - name: Preparar la carpeta de publicación
-        run: npm run build:hosting
-
-      # Se guarda lo compilado para que el trabajo de despliegue no tenga que
-      # volver a compilarlo. Además garantiza que se publica exactamente lo
-      # que acaba de pasar los tests.
-      - name: Guardar lo compilado
-        uses: actions/upload-artifact@v4
-        with:
-          name: juego-compilado
-          path: dist-hosting
-          retention-days: 3
 
   # ---------------------------------------------------------------------------
   desplegar:
@@ -89,16 +83,14 @@ jobs:
       - name: Descargar el código
         uses: actions/checkout@v4
 
-      - name: Recuperar lo compilado
-        uses: actions/download-artifact@v4
-        with:
-          name: juego-compilado
-          path: dist-hosting
-
       - name: Preparar Node
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
 
       - name: Instalar las herramientas de Firebase
         run: npm install -g firebase-tools@13
@@ -118,15 +110,32 @@ jobs:
           echo "$CLAVE" > "$RUNNER_TEMP/clave.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/clave.json" >> "$GITHUB_ENV"
 
+      # La configuración web de Firebase no está en el repositorio: se pide
+      # aquí, con las credenciales que este trabajo ya tiene. No es secreta
+      # —viaja dentro del JavaScript del juego— pero guardarla provocaba
+      # alertas de GitHub que recomendaban revocarla, lo que rompería el juego.
+      - name: Pedirle a Firebase la configuración del juego
+        run: >
+          node scripts/escribir-env-firebase.mjs
+          "$PROYECTO_FIREBASE" "$SERVIDOR_CARRERAS"
+
+      # Se compila aquí, ya con la configuración, para publicar exactamente lo
+      # que se acaba de compilar y no un artefacto de otro trabajo.
+      - name: Compilar el juego y el volante
+        run: npm run build:clientes
+
+      - name: Preparar la carpeta de publicación
+        run: npm run build:hosting
+
       - name: Publicar el juego
-        run: firebase deploy --only hosting --project candy-car-39eec --non-interactive
+        run: firebase deploy --only hosting --project "$PROYECTO_FIREBASE" --non-interactive
 
       # Las reglas van en el mismo despliegue a propósito: si se publicara el
       # juego sin ellas, habría un rato con la base de datos sin proteger.
       - name: Publicar las reglas de seguridad
         run: >
-          firebase deploy --only firestore:rules,firestore:indexes
-          --project candy-car-39eec --non-interactive
+          firebase deploy --only firestore:rules
+          --project "$PROYECTO_FIREBASE" --non-interactive
 
       - name: Borrar las credenciales
         if: always()
