@@ -1,178 +1,198 @@
+<div align="center">
+
 # 🍬 CANDY CAR
 
-Juego de karts arcade en 3D, hecho con React, TypeScript y Three.js.
-Seis pilotos, seis mundos, derrapes con mini-turbo y rivales con IA.
+**Juego de karts arcade en 3D para navegador.**
+Seis pilotos, seis mundos de dulces, derrapes con mini-turbo, planeador
+y tu teléfono como volante inalámbrico.
 
-> **Estado:** Hitos 1 y 2 completados. Ya se puede correr contra la IA en los
-> seis mundos y usar el móvil como volante inalámbrico. Pendientes los hitos 3
-> a 5 (multijugador online, objetos y campeonato, pantalla partida y audio).
-> El detalle exacto está en [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
-> Ningún botón del menú miente: lo que todavía no existe aparece atenuado con
-> la etiqueta del hito en el que llega.
+[![CI](https://github.com/Angelismejia/CandyCar-/actions/workflows/ci.yml/badge.svg)](https://github.com/Angelismejia/CandyCar-/actions/workflows/ci.yml)
+![Tests](https://img.shields.io/badge/tests-93%20✓-brightgreen)
+![TypeScript](https://img.shields.io/badge/TypeScript-estricto-3178c6)
+![Licencia](https://img.shields.io/badge/licencia-MIT-blue)
+
+</div>
 
 ---
 
-## Arrancar el juego
-
-Necesitas **Node.js 20 o superior**.
+## Jugar
 
 ```bash
 npm install
-npm run dev:game
+npm run dev
 ```
 
-Abre **http://localhost:5273/**
+Abre **http://localhost:5273** y ya puedes correr.
 
-El puerto es el 5273 y no el 5173 habitual de Vite, para no chocar con otros
-proyectos que puedas tener levantados.
-
-## Jugar con el móvil de volante
+### Jugar con el móvil de volante
 
 ```bash
 npm run movil
 ```
 
-Compila los clientes, genera un certificado HTTPS para tu red local y arranca
-**un solo servidor** con todo dentro. Luego abre `https://localhost:8787`,
-acepta el aviso del certificado y entra en **Multijugador → Conectar teléfono**.
+Sale un código QR en pantalla. Lo escaneas con el teléfono y el móvil se
+convierte en volante: lo giras como si fuera el timón de verdad.
 
-Escanea el QR con el iPhone o el Android y ya tienes volante.
-
-> **HTTPS no es opcional aquí.** Los navegadores solo dan los sensores de
-> movimiento en páginas https. Con `http://IP-local` el móvil funciona, pero
-> solo con el volante táctil. Todo explicado en
-> [docs/PHONE_CONTROLLER.md](docs/PHONE_CONTROLLER.md).
-
-### Otros comandos
-
-| Comando | Qué hace |
-| --- | --- |
-| `npm run dev:game` | Servidor de desarrollo del juego, con recarga en caliente |
-| `npm run dev:server` | Servidor de emparejamiento (desarrollo, http) |
-| `npm run dev:controller` | Servidor de desarrollo del mando del móvil |
-| `npm run movil` | Todo junto por HTTPS, listo para el teléfono |
-| `npm test` | 61 tests: física, vueltas, IA, sensores y emparejamiento |
-| `npm run typecheck` | Comprobación de tipos de todo el monorepo |
-| `npm run build` | Compilación de producción |
+> **Por qué este comando y no `npm run dev`:** ni iPhone ni Android dejan que
+> una web lea los sensores de movimiento si no está en `https`. `npm run movil`
+> levanta el servidor con certificado para que funcione. La primera vez el móvil
+> avisa de que el certificado no es de una autoridad conocida — es normal, lo
+> firma tu propio PC. Le dices «continuar» y listo.
 
 ---
 
-## Controles
+## Qué tiene
 
-| Tecla | Acción |
-| --- | --- |
-| `W` / `↑` | Acelerar |
-| `S` / `↓` | Frenar y marcha atrás |
-| `A` / `←` | Girar a la izquierda |
-| `D` / `→` | Girar a la derecha |
-| `Espacio` | Derrapar (mantener para cargar el mini-turbo) |
-| `Shift` | Nitro |
-| `R` | Rescate: te devuelve al último checkpoint |
-| `C` | Cambiar cámara (persecución, cabina, cinemática, espectador) |
-| `Esc` | Pausa |
-
-También funcionan los mandos compatibles con la API Gamepad: stick izquierdo
-para girar, gatillo derecho para acelerar, gatillo izquierdo para frenar,
-botón B para derrapar.
-
-**Truco clave:** mantén `Espacio` mientras giras para derrapar. La barra de
-derrape se llena y, al soltar, suelta un mini-turbo. Las chispas cambian de
-color (blanco → dorado → azul) según la carga: azul es el turbo más largo.
+| | |
+|---|---|
+| 🏁 **6 mundos** | Reino de Caramelo · Paraíso Caribeño · Ciudad Neón · Montañas de Helado · Volcán de Chocolate · Ruta Galaxia |
+| 🏎️ **6 pilotos** | Cada uno con su kart y su manejo |
+| 💨 **Derrape con carga** | Aguanta el derrape y suelta para el mini-turbo |
+| ✈️ **Planeador** | Rampas que te lanzan y planeas hasta caer |
+| 🎁 **7 objetos** | Repartidos según tu posición: quien va último recibe ataque, quien va primero defensa |
+| 🤖 **Rivales con IA** | Siguen la trazada, derrapan y usan objetos |
+| 🌐 **Multijugador** | Salas con código de 5 letras, servidor con autoridad |
+| 📱 **Volante en el móvil** | Por sensores de movimiento o táctil |
+| 👥 **Perfil y amigos** | Login opcional, seguidores, solicitudes y chat |
 
 ---
 
-## Cómo está organizado el proyecto
-
-Es un monorepo con *workspaces* de npm:
+## Cómo está hecho
 
 ```
 apps/
-  game/            Cliente 3D: React + Three.js + el bucle de juego
-  controller/      El volante del móvil (React, sensores de movimiento)
-  server/          Servidor de emparejamiento (Express + Socket.IO)
+  game/          el juego          React · Three.js · Vite
+  controller/    el volante        la web que abre el móvil
+  server/        el servidor       Express · Socket.IO
 packages/
-  shared/          Tipos, constantes, personajes, pistas y protocolo de red
-  physics/         Simulación del kart, IA, vueltas y carrera completa
-docs/              Documentación técnica
+  shared/        circuitos, objetos, tipos comunes
+  physics/       el motor del kart y de la carrera
 ```
 
-La separación no es decorativa. `packages/physics` **no importa Three.js ni
-toca el DOM**: es matemática pura. Eso es lo que permitirá, en el Hito 3, que
-el mismo código corra en el servidor de Node como árbitro autoritativo del
-multijugador mientras el navegador lo usa para predecir.
+### Tres decisiones que explican el resto
 
-Más detalle en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**1 · La física es propia, no una librería.**
+Se usa un paso fijo de 1/60 s y matemática determinista. El motivo es el
+multijugador: el servidor y cada cliente simulan lo mismo y obtienen
+*exactamente* el mismo resultado. Con un motor de física general eso no se
+puede garantizar, y sin esa garantía la predicción del cliente se desincroniza
+y los karts dan saltos.
 
----
+**2 · Un circuito son 16 puntos.**
+De esos 16 puntos sale todo por interpolación: la carretera, los bordes, las
+metas, los puntos de control, el progreso de cada kart, dónde reaparece quien
+se cae, la trazada que siguen los bots y el minimapa. Añadir un mundo nuevo es
+escribir 16 coordenadas, no modelar una pista.
 
-## Los seis mundos
-
-| Mundo | Carácter |
-| --- | --- |
-| **Reino de Caramelo** | Piruletas en espiral, cielo rosa y ríos de fresa |
-| **Bahía Coco-Chispa** | Costa caribeña, palmeras, arena de azúcar y mar de piña |
-| **Ciudad Chicle Neón** | Rascacielos de gomita y letreros de caramelo ácido |
-| **Cumbres Sundae** | Conos crujientes, nieve de merengue y curvas resbaladizas |
-| **Volcán Choco-Lava** | Montañas de cacao, ríos de chocolate y rampas de caramelo |
-| **Vía Láctea de Confites** | Planetas dulces, anillos de azúcar y lluvia de estrellas |
-
-Los seis están disponibles desde el principio.
-
-## Los seis pilotos
-
-Todos reparten **33 puntos** entre velocidad, aceleración, manejo, derrape y
-defensa, así que ninguno es objetivamente mejor: cada uno los reparte distinto.
-
-| Piloto | Especialidad | Habilidad |
-| --- | --- | --- |
-| **Candy** | Velocidad máxima | Candy Rush |
-| **Mandy** | Derrape | Purple Drift |
-| **Andy** | Aceleración | Thunder Turbo |
-| **Caily** | Manejo en curva | Aqua Dash |
-| **Luna** | Defensa | Lunar Shield |
-| **Sol** | Resistencia y turbo | Solar Boost |
-
-Las habilidades especiales están definidas y mostradas en la ficha de cada
-piloto, pero todavía no se activan en carrera: llegan en el Hito 4 junto con
-los objetos.
+**3 · El cliente nunca dice dónde está.**
+Manda lo que pulsa el jugador; el servidor decide dónde acaba cada kart. Si el
+cliente mandara posiciones, cualquiera podría teletransportarse al final de la
+carrera. Para que no se note el retardo, el cliente predice su propio kart y
+corrige cuando llega la respuesta del servidor.
 
 ---
 
-## Arte del juego
+## Dónde vive
 
-Los personajes, el logotipo y las ilustraciones viven en
-`apps/game/public/img/`. Son WebP optimizados con PNG de respaldo.
+| Pieza | Dónde | Por qué ahí |
+|---|---|---|
+| El juego y el volante | **Firebase Hosting** | Abre al instante y con certificado de verdad, que es lo que hace que los sensores del móvil funcionen sin avisos |
+| El servidor de carreras | **Render** (`candycar.onrender.com`) | Socket.IO necesita un proceso vivo |
+| Cuentas, amigos, progreso | **Firebase** (Auth + Firestore) | Render gratis no guarda archivos entre despliegues |
 
-**Falta un asset:** un fondo ilustrado del circuito
-(`apps/game/public/img/fondo-pista.webp`, formato apaisado 1920×1080 o
-superior, con montañas de helado, pista serpenteante y cielo pastel). Mientras
-no exista, el lobby dibuja un escenario procedural de respaldo, hecho a
-propósito con poco contraste para no competir con la interfaz. En cuanto
-coloques ese archivo, el juego lo detecta solo y lo usa.
+> El plan gratuito de Render duerme el servicio tras 15 minutos sin uso y tarda
+> cerca de un minuto en despertar. Por eso el juego **no** está ahí: si lo
+> estuviera, quien abriera el enlace vería un minuto de pantalla en blanco.
+> Separados, el juego abre siempre al instante y solo el multijugador espera.
 
-## Qué funciona hoy
+### Publicar
 
-- Carrera completa contra hasta 7 rivales con IA, en cualquiera de los 6 mundos.
-- Física arcade con derrape, mini-turbo, nitro, plataformas de turbo, rampas,
-  saltos, choques entre karts y rescate automático.
-- Cuatro cámaras, HUD completo (posición, vuelta, cronómetro, mejor vuelta,
-  velocímetro, nitro, minimapa, clasificación en vivo).
-- Validación secuencial de checkpoints: no se puede sumar vueltas dando marcha
-  atrás sobre la meta (hay un test que lo comprueba).
-- Cuatro niveles de dificultad de la IA, con comportamiento distinto.
-- Resultados con tiempos por vuelta y récords guardados en el navegador.
-- **El móvil como volante**: emparejamiento por QR, volante por sensores con
-  calibración, alternativa táctil, telemetría en la pantalla del teléfono,
-  reconexión automática y corte seguro del acelerador si se pierde la señal.
-- Los seis pilotos con sus ilustraciones, y karts 3D que copian sus colores y
-  motivos (corazones, estrellas, lunas, cuadros) y su glaseado.
+No hay que hacer nada a mano: **al subir a `main`, se publica solo.** El robot
+de GitHub comprueba tipos, pasa los 93 tests y compila; si algo falla, **no
+publica nada** y se queda la versión anterior funcionando.
 
-## Qué NO funciona todavía
+Hace falta un único secreto en GitHub (*Settings → Secrets and variables →
+Actions*):
 
-- Multijugador online (Hito 3), objetos y campeonato (Hito 4), pantalla
-  partida y audio (Hito 5).
-- Las habilidades especiales de los personajes no se activan.
-- La preferencia de calidad gráfica se guarda pero aún no cambia el render.
+| Secreto | De dónde sale |
+|---|---|
+| `FIREBASE_SERVICE_ACCOUNT` | Firebase Console → ⚙️ → Cuentas de servicio → *Generar clave privada* |
 
-Está todo detallado, sin adornos, en
-[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+---
+
+## Contraseñas y seguridad
+
+**Aquí no hay contraseñas guardadas.** Las gestiona Firebase Authentication en
+su propia infraestructura; este código nunca las ve y la base de datos solo
+guarda perfiles, amistades, chats y progreso.
+
+Las reglas de [`firestore.rules`](firestore.rules) se aplican en los servidores
+de Google, no en el navegador. Da igual que alguien abra la consola y llame a
+la base de datos a mano: si la regla dice que no, no pasa. Lo que protegen:
+
+- Por defecto, **denegar todo**. Lo que no esté permitido, no pasa.
+- **Solo los amigos pueden escribirse.** Esa condición vive en la regla, no en
+  la pantalla, así que no se puede saltar llamando a la base de datos por fuera
+  del juego.
+- Para entrar en la lista de amigos de alguien **hace falta que esa persona te
+  haya mandado solicitud antes**. Sin esa condición, cualquiera podría meterse
+  en la lista de quien quisiera y ganarse el derecho a escribirle.
+- Las estadísticas **solo crecen, y de una en una**: impide abrir la consola y
+  ponerse 9999 victorias.
+- Un nombre de usuario, una vez cogido, **no se libera ni se reasigna**.
+- Un mensaje enviado **no se edita ni se borra**.
+
+> **Lo que estas reglas no resuelven:** alguien decidido podría escribir un
+> script que sume victorias de una en una. Frenan lo fácil, no lo empeñado. La
+> solución completa es que las estadísticas las escriba el servidor, y está
+> apuntada como pendiente.
+
+La clave de API que aparece en `.env.production` **es pública a propósito**: va
+dentro del JavaScript que descarga cualquier jugador, así que esconderla no
+tendría sentido. Lo que de verdad protege son las reglas de arriba.
+
+---
+
+## Configuración
+
+Copia `apps/game/.env.example` a `apps/game/.env` y rellena lo que necesites.
+**Todo es opcional:** sin configurar nada, el juego arranca, se corre contra la
+IA, funciona el volante del móvil y se juega online. Solo se desactiva la parte
+social, para que nadie necesite crear un proyecto propio de Firebase antes de
+poder clonar el repositorio y programar.
+
+---
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Juego + servidor en modo desarrollo |
+| `npm run movil` | Igual, pero con `https` para los sensores del teléfono |
+| `npm test` | Los 93 tests |
+| `npm run typecheck` | Comprobar tipos de las tres aplicaciones |
+| `npm run build:clientes` | Compilar juego y volante |
+| `npm run build:hosting` | Dejar todo listo en `dist-hosting/` |
+| `npm start` | Arrancar solo el servidor (es lo que ejecuta Render) |
+
+---
+
+## Estado
+
+Hitos 1, 2 y 3 terminados: se corre en los seis mundos contra la IA, el móvil
+funciona como volante y el multijugador online está en pie. Quedan el hito 4
+(campeonato, contrarreloj, garaje, habilidades por piloto) y el hito 5
+(pantalla partida, audio, calidad gráfica).
+
+El detalle, en [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+
+Ningún botón del menú miente: lo que todavía no existe aparece atenuado con la
+etiqueta del hito en el que llega.
+
+---
+
+<div align="center">
+
+**MIT** · Hecho con 🍭
+
+</div>
