@@ -21,3 +21,6 @@ tmp/
 
 # La configuracion de produccion si se versiona: no contiene secretos
 !.env.production
+
+# Datos del servidor local (cuentas, chats): NUNCA al repositorio
+data/
