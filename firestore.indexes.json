@@ -1,15 +1,14 @@
 {
-  "indexes": [
-    {
-      "collectionGroup": "carreras",
-      "queryScope": "COLLECTION",
-      "fields": [{ "fieldPath": "fecha", "order": "DESCENDING" }]
-    },
-    {
-      "collectionGroup": "mensajes",
-      "queryScope": "COLLECTION",
-      "fields": [{ "fieldPath": "enviado", "order": "DESCENDING" }]
-    }
-  ],
+  "//": "CANDY CAR — índices de Cloud Firestore",
+  "//1": "Está vacío a propósito. Firestore indexa solo, y en los dos sentidos,",
+  "//2": "cada campo por separado, así que las consultas del juego —ordenar las",
+  "//3": "carreras por fecha, los mensajes por hora, buscar jugadores por nombre—",
+  "//4": "ya funcionan sin declarar nada. Declarar un índice de un solo campo no",
+  "//5": "solo es innecesario: Firestore lo RECHAZA con un error 400 y aborta el",
+  "//6": "despliegue entero, reglas incluidas.",
+  "//7": "Aquí solo harán falta índices compuestos, de dos campos o más, si algún",
+  "//8": "día se filtra y se ordena a la vez. Cuando pase, Firestore avisa en la",
+  "//9": "consola con un enlace que lo crea.",
+  "indexes": [],
   "fieldOverrides": []
 }
