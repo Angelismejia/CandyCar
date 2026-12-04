@@ -1,0 +1,181 @@
+/**
+ * Música de fondo con el reproductor de YouTube, sin mostrar vídeo ni
+ * controles.
+ *
+ * Los navegadores móviles no dejan sonar audio sin un gesto real del usuario,
+ * así que el reproductor queda oculto y se arranca con el primer toque o tecla.
+ * En el PC intenta sonar directamente al cargar.
+ */
+
+const VIDEO_ID = 'k8nxe6UE1gY';
+const SCRIPT_ID = 'candy-youtube-iframe-api';
+
+interface YTPlayer {
+  playVideo(): void;
+  pauseVideo(): void;
+  setVolume(volumen: number): void;
+}
+
+interface YTPlayerEvent {
+  target: YTPlayer;
+}
+
+interface YTNamespace {
+  Player: new (
+    elemento: HTMLElement,
+    opciones: {
+      videoId: string;
+      playerVars?: Record<string, string | number>;
+      events?: {
+        onReady?: (evento: YTPlayerEvent) => void;
+      };
+    },
+  ) => YTPlayer;
+}
+
+declare global {
+  interface Window {
+    YT?: YTNamespace;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+let player: YTPlayer | null = null;
+let contenedor: HTMLDivElement | null = null;
+let apiPromesa: Promise<YTNamespace> | null = null;
+let volumen = 0.5;
+let activa = false;
+let gestoInstalado = false;
+let creando = false;
+
+function cargarApi(): Promise<YTNamespace> {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (apiPromesa) return apiPromesa;
+
+  apiPromesa = new Promise<YTNamespace>((resolve) => {
+    const listo = (): boolean => {
+      if (!window.YT?.Player) return false;
+      resolve(window.YT);
+      return true;
+    };
+    if (listo()) return;
+
+    const anterior = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      anterior?.();
+      listo();
+    };
+
+    if (!document.getElementById(SCRIPT_ID)) {
+      const script = document.createElement('script');
+      script.id = SCRIPT_ID;
+      script.src = 'https://www.youtube.com/iframe_api';
+      script.async = true;
+      document.head.append(script);
+    }
+
+    // Red de seguridad: si la API ya estaba cargada y el callback no vuelve a
+    // dispararse, se sondea hasta que exista.
+    const sondeo = window.setInterval(() => {
+      if (listo()) window.clearInterval(sondeo);
+    }, 200);
+  });
+
+  return apiPromesa;
+}
+
+function reproducir(): void {
+  if (!activa || !player) return;
+  try {
+    player.playVideo();
+  } catch {
+    /* El navegador puede rechazarlo hasta que llegue un gesto real. */
+  }
+}
+
+function instalarGesto(): void {
+  if (gestoInstalado || typeof window === 'undefined') return;
+  gestoInstalado = true;
+  // En el móvil el audio solo se desbloquea con un gesto del usuario.
+  // Cualquier toque o tecla sirve: así arranca al pulsar JUGAR o al conducir.
+  window.addEventListener('pointerdown', reproducir, { capture: true });
+  window.addEventListener('keydown', reproducir, { capture: true });
+}
+
+async function crearReproductor(): Promise<void> {
+  if (player || creando || typeof document === 'undefined') return;
+  creando = true;
+  try {
+    const YT = await cargarApi();
+    if (player || !activa) return;
+
+    contenedor = document.createElement('div');
+    contenedor.className = 'youtube-musica-global';
+    contenedor.setAttribute('aria-hidden', 'true');
+    const destino = document.createElement('div');
+    contenedor.append(destino);
+    document.body.append(contenedor);
+
+    player = new YT.Player(destino, {
+      videoId: VIDEO_ID,
+      playerVars: {
+        autoplay: 0,
+        controls: 0,
+        rel: 0,
+        playsinline: 1,
+        origin: location.origin,
+      },
+      events: {
+        onReady: (evento) => {
+          try {
+            evento.target.setVolume(Math.round(volumen * 100));
+          } catch {
+            /* El volumen se corrige en el siguiente ajuste. */
+          }
+          reproducir();
+        },
+      },
+    });
+    instalarGesto();
+  } finally {
+    creando = false;
+  }
+}
+
+/** Enciende o apaga la música (el reproductor sigue oculto). */
+export function activarMusica(si: boolean): void {
+  activa = si;
+  if (!si) {
+    if (player) {
+      try {
+        player.pauseVideo();
+      } catch {
+        /* Nada que pausar. */
+      }
+    }
+    return;
+  }
+  instalarGesto();
+  if (player) reproducir();
+  else void crearReproductor();
+}
+
+/** Volumen entre 0 y 1. */
+export function ajustarVolumenMusica(valor: number): void {
+  volumen = Math.max(0, Math.min(1, valor));
+  if (player) {
+    try {
+      player.setVolume(Math.round(volumen * 100));
+    } catch {
+      /* Se aplicará cuando el reproductor esté listo. */
+    }
+  }
+}
+
+/** Quita el reproductor y detiene la música. */
+export function detenerMusica(): void {
+  activa = false;
+  player = null;
+  contenedor?.remove();
+  contenedor = null;
+}

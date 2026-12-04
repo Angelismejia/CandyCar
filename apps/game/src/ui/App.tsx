@@ -21,8 +21,7 @@ import { salaCliente } from '../net/salaCliente.js';
 import { CarreraOnline } from '../net/carreraOnline.js';
 import { loadSettings, saveSettings, type Settings } from '../util.js';
 import { loadLapGhost, loadProgression, saveProgression } from '../util.js';
-
-const YOUTUBE_MUSIC_VIDEO_ID = 'k8nxe6UE1gY';
+import { activarMusica, ajustarVolumenMusica } from '../audio/musicaFondo.js';
 
 interface CampeonatoState {
   round: number;
@@ -90,37 +89,15 @@ export function App(): JSX.Element {
   }, []);
 
   // Reproductor oculto: la canción suena en segundo plano, pero no se ve
-  // ningún reproductor ni se reserva espacio en pantalla.
+  // ningún reproductor ni se reserva espacio en pantalla. En el móvil arranca
+  // con el primer toque, porque el navegador no permite audio sin un gesto.
   useEffect(() => {
-    if (!settings.youtubeMusic || typeof document === 'undefined') return;
-    const dock = document.createElement('aside');
-    dock.className = 'youtube-musica-global';
-    dock.setAttribute('aria-hidden', 'true');
-    const player = document.createElement('iframe');
-    player.title = 'Música de Candy de Plan B';
-    player.tabIndex = -1;
-    player.src = `https://www.youtube-nocookie.com/embed/${YOUTUBE_MUSIC_VIDEO_ID}?autoplay=1&controls=0&rel=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
-    player.allow = 'autoplay; encrypted-media';
-    player.referrerPolicy = 'strict-origin-when-cross-origin';
-    dock.append(player);
-    document.body.append(dock);
-    return () => dock.remove();
+    activarMusica(settings.youtubeMusic);
   }, [settings.youtubeMusic]);
 
   useEffect(() => {
-    const player = document.querySelector<HTMLIFrameElement>('.youtube-musica-global iframe');
-    if (!player) return;
-    const applyVolume = (): void => {
-      player.contentWindow?.postMessage(JSON.stringify({
-        event: 'command',
-        func: 'setVolume',
-        args: [Math.round(settings.musicVolume * 100)],
-      }), 'https://www.youtube-nocookie.com');
-    };
-    player.addEventListener('load', applyVolume);
-    applyVolume();
-    return () => player.removeEventListener('load', applyVolume);
-  }, [settings.musicVolume, settings.youtubeMusic]);
+    ajustarVolumenMusica(settings.musicVolume);
+  }, [settings.musicVolume]);
 
   const handleMenu = useCallback((action: MenuAction) => {
     switch (action) {

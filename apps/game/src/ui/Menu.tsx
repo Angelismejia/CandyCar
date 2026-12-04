@@ -527,7 +527,7 @@ export function SettingsScreen({
               fontWeight: 700,
             }}
           >
-            La canción de Plan B suena en segundo plano durante el juego. No se muestra ningún reproductor en pantalla.
+            La canción de Plan B suena en segundo plano durante el juego y no se muestra ningún reproductor. En el móvil, toca la pantalla una vez para activar el audio (el navegador lo exige).
           </p>
           <label className="ajuste-youtube">
             <input
