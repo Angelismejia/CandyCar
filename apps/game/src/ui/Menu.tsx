@@ -527,7 +527,7 @@ export function SettingsScreen({
               fontWeight: 700,
             }}
           >
-            Puedes activar el audio oficial de Plan B en YouTube durante la carrera. El reproductor debe permanecer visible y el volumen se cambia desde sus propios controles.
+            La canción de Plan B suena en segundo plano durante el juego. No se muestra ningún reproductor en pantalla.
           </p>
           <label className="ajuste-youtube">
             <input
@@ -535,7 +535,7 @@ export function SettingsScreen({
               checked={settings.youtubeMusic}
               onChange={(e) => onChange({ youtubeMusic: e.target.checked })}
             />
-            Mostrar «Candy» de Plan B en YouTube durante la carrera
+            Reproducir «Candy» de Plan B durante el juego
           </label>
           {(
             [
