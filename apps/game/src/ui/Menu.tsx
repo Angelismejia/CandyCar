@@ -12,6 +12,7 @@ import { formatTime, loadProgression, type Settings } from '../util.js';
 import { CabeceraPantalla } from './Submenus.js';
 import { ErrorAvatar, procesarAvatar } from './avatar.js';
 import { retratoDe } from './retratos.js';
+import { BotonInstalar } from './BotonInstalar.js';
 import { accountClient } from '../firebase/cuentaSocial.js';
 
 function IconoOjo(): JSX.Element {
@@ -576,6 +577,22 @@ export function SettingsScreen({
             Bajo reduce la resolución y desactiva sombras; medio usa resolución equilibrada;
             alto activa antialiasing, más resolución y sombras. Se aplica al iniciar la carrera.
           </p>
+        </div>
+
+        <div className="panel">
+          <h3 className="panel-titulo">Instalar en el móvil</h3>
+          <p
+            style={{
+              fontSize: '0.82rem',
+              color: 'var(--texto-suave)',
+              marginTop: 0,
+              fontWeight: 700,
+            }}
+          >
+            Añade Candy Car a tu pantalla de inicio para abrirlo como una app, sin la barra del
+            navegador. En iPhone o iPad se hace desde Compartir → Añadir a inicio.
+          </p>
+          <BotonInstalar variante="panel" />
         </div>
 
         <div className="panel">

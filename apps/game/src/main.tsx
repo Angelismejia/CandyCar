@@ -1,6 +1,16 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './ui/App.js';
+import { prepararInstalacion } from './pwa/instalacion.js';
 import './styles.css';
+
+// Debe escuchar `beforeinstallprompt` antes de que el navegador lo emita.
+prepararInstalacion();
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
+}
 
 const container = document.getElementById('root');
 if (!container) {

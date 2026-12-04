@@ -33,6 +33,7 @@ import {
 } from './icons.js';
 import { Escenario } from './Escenario.js';
 import { retratoDe } from './retratos.js';
+import { BotonInstalar } from './BotonInstalar.js';
 import { loadProgression, type Settings } from '../util.js';
 
 export type MenuAction =
@@ -176,6 +177,8 @@ export function MainMenu({ settings, onAction }: MainMenuProps): JSX.Element {
               onClick={() => onAction('personajes')}
             />
           </nav>
+
+          <BotonInstalar variante="menu" />
         </div>
       </div>
     </div>
