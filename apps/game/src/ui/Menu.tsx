@@ -588,7 +588,7 @@ export function SettingsScreen({
               fontWeight: 700,
             }}
           >
-            La canción de Plan B suena en segundo plano durante el juego y no se muestra ningún reproductor. En el móvil, toca la pantalla una vez para activar el audio (el navegador lo exige).
+            La canción de Candy Candy suena en segundo plano durante el juego y no se muestra ningún reproductor. En el móvil, toca la pantalla una vez para activar el audio (el navegador lo exige).
           </p>
           <label className="ajuste-youtube">
             <input
@@ -596,7 +596,7 @@ export function SettingsScreen({
               checked={settings.youtubeMusic}
               onChange={(e) => onChange({ youtubeMusic: e.target.checked })}
             />
-            Reproducir «Candy» de Plan B durante el juego
+            Reproducir «Candy Candy» en bucle durante el juego
           </label>
           {(
             [

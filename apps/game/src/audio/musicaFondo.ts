@@ -7,17 +7,20 @@
  * En el PC intenta sonar directamente al cargar.
  */
 
-const VIDEO_ID = 'k8nxe6UE1gY';
+const VIDEO_ID = '39mbBe7Nv7I';
 const SCRIPT_ID = 'candy-youtube-iframe-api';
 
 interface YTPlayer {
   playVideo(): void;
   pauseVideo(): void;
   setVolume(volumen: number): void;
+  seekTo(segundos: number, permitirSalto: boolean): void;
 }
 
 interface YTPlayerEvent {
   target: YTPlayer;
+  /** 0 = terminado, 1 = reproduciendo, 2 = pausado. */
+  data?: number;
 }
 
 interface YTNamespace {
@@ -28,6 +31,7 @@ interface YTNamespace {
       playerVars?: Record<string, string | number>;
       events?: {
         onReady?: (evento: YTPlayerEvent) => void;
+        onStateChange?: (evento: YTPlayerEvent) => void;
       };
     },
   ) => YTPlayer;
@@ -122,6 +126,8 @@ async function crearReproductor(): Promise<void> {
         autoplay: 0,
         controls: 0,
         rel: 0,
+        loop: 1,
+        playlist: VIDEO_ID,
         playsinline: 1,
         origin: location.origin,
       },
@@ -131,6 +137,17 @@ async function crearReproductor(): Promise<void> {
             evento.target.setVolume(Math.round(volumen * 100));
           } catch {
             /* El volumen se corrige en el siguiente ajuste. */
+          }
+          reproducir();
+        },
+        onStateChange: (evento) => {
+          // Cuando la canción termina (estado 0) se vuelve a poner al principio
+          // y se reproduce otra vez: así no se queda en silencio nunca.
+          if (evento.data !== 0) return;
+          try {
+            evento.target.seekTo(0, true);
+          } catch {
+            /* Si no deja saltar, playVideo suele reiniciarla igualmente. */
           }
           reproducir();
         },
