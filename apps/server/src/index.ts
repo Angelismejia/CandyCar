@@ -150,15 +150,38 @@ const origenesConfig = (process.env.ALLOWED_ORIGINS ?? '')
   .map((o) => o.trim())
   .filter(Boolean);
 
+/**
+ * Dos nombres para el mismo sitio.
+ *
+ * Firebase Hosting publica cada proyecto en `algo.web.app` y también en
+ * `algo.firebaseapp.com`. Son la misma web, pero para el navegador son
+ * origenes distintos. Si solo se autoriza uno y el jugador entra por el otro,
+ * el WebSocket se bloquea y no hay ningun mensaje que lo explique.
+ */
+function hermanoDeFirebase(origen: string): string | null {
+  if (origen.endsWith('.web.app')) {
+    return origen.replace(/\.web\.app$/, '.firebaseapp.com');
+  }
+  if (origen.endsWith('.firebaseapp.com')) {
+    return origen.replace(/\.firebaseapp\.com$/, '.web.app');
+  }
+  return null;
+}
+
 function origenPermitido(origin: string | undefined): boolean {
   if (!origin) return true; // peticiones del propio servidor o sin cabecera
-  if (origenesConfig.length > 0) return origenesConfig.includes(origin);
+  if (origenesConfig.length > 0) {
+    if (origenesConfig.includes(origin)) return true;
+    // Admitimos el nombre hermano de Firebase aunque solo se haya listado uno.
+    const hermano = hermanoDeFirebase(origin);
+    return hermano !== null && origenesConfig.includes(hermano);
+  }
   // Por defecto: cualquier localhost o IP de red local (desarrollo), mas la
   // URL publica configurada.
   if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)) return true;
   if (/^https?:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(origin)) return true;
   const publica = process.env.PUBLIC_BASE_URL?.replace(/\/+$/, '');
-  if (publica && origin === publica) return true;
+  if (publica && (origin === publica || hermanoDeFirebase(origin) === publica)) return true;
   // Tuneles de desarrollo habituales.
   if (/\.(trycloudflare\.com|ngrok(-free)?\.app|loca\.lt)$/.test(new URL(origin).hostname)) {
     return true;
@@ -859,6 +882,24 @@ httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`  Clientes servidos por este proceso: ${SERVIR_CLIENTES ? 'sí' : 'no'}`);
   console.log(`  URL del mando: ${base.base}  (origen: ${base.origen})`);
   if (base.aviso) console.log(`  AVISO: ${base.aviso}`);
+
+  // Un despliegue sin estas variables arranca igual y parece correcto, pero
+  // el navegador bloquea el WebSocket y el QR lleva a una pagina que no es.
+  // Es un fallo silencioso, asi que conviene gritarlo en los registros.
+  if (process.env.NODE_ENV === 'production') {
+    const faltan: string[] = [];
+    if (!process.env.PUBLIC_BASE_URL) faltan.push('PUBLIC_BASE_URL');
+    if (!process.env.ALLOWED_ORIGINS) faltan.push('ALLOWED_ORIGINS');
+    if (faltan.length > 0) {
+      console.log('');
+      console.log('  ########################################################');
+      console.log(`  ## FALTAN VARIABLES DE ENTORNO: ${faltan.join(', ')}`);
+      console.log('  ## Sin PUBLIC_BASE_URL el codigo QR del movil no lleva');
+      console.log('  ## a ninguna parte. Sin ALLOWED_ORIGINS el navegador');
+      console.log('  ## bloquea la conexion y el multijugador no conecta.');
+      console.log('  ########################################################');
+    }
+  }
   if (certificado) {
     console.log('');
     console.log('  En el móvil, la primera vez Safari o Chrome avisarán de que la conexión');
