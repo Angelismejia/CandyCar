@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { TRACKS, getCharacter, type TrackId } from '@candy-car/shared';
+import type { PerfilConRelacion } from '@candy-car/shared';
 import { formatTime, loadProgression, type Settings } from '../util.js';
 import { CabeceraPantalla } from './Submenus.js';
 import { ErrorAvatar, procesarAvatar } from './avatar.js';
@@ -40,13 +41,65 @@ export function PerfilScreen({
   const [claveCuenta, setClaveCuenta] = useState('');
   const [enviandoCuenta, setEnviandoCuenta] = useState(false);
   const [errorCuenta, setErrorCuenta] = useState('');
+  const [claveActual, setClaveActual] = useState('');
+  const [claveNueva, setClaveNueva] = useState('');
+  const [mensajeClave, setMensajeClave] = useState('');
+  const [cambiandoClave, setCambiandoClave] = useState(false);
   const [editarNombre, setEditarNombre] = useState(false);
+  const [busquedaSocial, setBusquedaSocial] = useState('');
+  const [resultadosSociales, setResultadosSociales] = useState<PerfilConRelacion[]>([]);
+  const [mensajeSocial, setMensajeSocial] = useState('');
+  const [cargandoSocial, setCargandoSocial] = useState(false);
+  const [comunidad, setComunidad] = useState({ amigos: [] as import('@candy-car/shared').ResumenAmigo[], solicitudes: [] as import('@candy-car/shared').SolicitudAmistad[] });
   const retrato = retratoDe(personaje.id);
 
   useEffect(() => accountClient.subscribe((session, connected) => {
     setCuenta(session);
     setCuentaConectada(connected);
   }), []);
+
+  useEffect(() => accountClient.subscribeSocial(setComunidad), []);
+
+  useEffect(() => {
+    const query = busquedaSocial.trim();
+    if (!cuenta || !cuentaConectada || query.length < 2 || !['seguidores', 'siguiendo', 'amigos'].includes(tab)) {
+      setResultadosSociales([]);
+      setCargandoSocial(false);
+      return;
+    }
+    let cancelado = false;
+    setCargandoSocial(true);
+    const timer = window.setTimeout(() => {
+      void accountClient.searchUsers(query).then((resultados) => {
+        if (!cancelado) setResultadosSociales(resultados.filter((perfil) => perfil.id !== cuenta.perfil.id));
+      }).catch((error: unknown) => {
+        if (!cancelado) setMensajeSocial(error instanceof Error ? error.message : 'No se pudo buscar.');
+      }).finally(() => {
+        if (!cancelado) setCargandoSocial(false);
+      });
+    }, 250);
+    return () => { cancelado = true; window.clearTimeout(timer); };
+  }, [busquedaSocial, cuenta, cuentaConectada, tab]);
+
+  const enviarSolicitudAmistad = async (id: string): Promise<void> => {
+    setMensajeSocial('');
+    try {
+      const respuesta = await accountClient.requestFriend(id);
+      setMensajeSocial(respuesta.ok ? (respuesta.aceptada ? '¡Ya son amigos!' : 'Solicitud enviada.') : respuesta.error ?? 'No se pudo enviar la solicitud.');
+    } catch (error) {
+      setMensajeSocial(error instanceof Error ? error.message : 'No se pudo contactar con el servidor.');
+    }
+  };
+
+  const responderSolicitudAmistad = async (id: string, aceptar: boolean): Promise<void> => {
+    setMensajeSocial('');
+    try {
+      const respuesta = await accountClient.respondFriendRequest(id, aceptar);
+      setMensajeSocial(respuesta.ok ? (aceptar ? 'Solicitud aceptada.' : 'Solicitud rechazada.') : respuesta.error ?? 'No se pudo responder.');
+    } catch (error) {
+      setMensajeSocial(error instanceof Error ? error.message : 'No se pudo contactar con el servidor.');
+    }
+  };
 
   const enviarCuenta = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -67,6 +120,25 @@ export function PerfilScreen({
       setErrorCuenta(error instanceof Error ? error.message : 'No se pudo contactar con el servidor.');
     } finally {
       setEnviandoCuenta(false);
+    }
+  };
+
+  const cambiarClave = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    setMensajeClave('');
+    setCambiandoClave(true);
+    try {
+      const respuesta = await accountClient.changePassword(claveActual, claveNueva);
+      if (!respuesta.ok) setMensajeClave(respuesta.error ?? 'No se pudo cambiar la contraseña.');
+      else {
+        setClaveActual('');
+        setClaveNueva('');
+        setMensajeClave('Contraseña cambiada. Usa la nueva la próxima vez que inicies sesión.');
+      }
+    } catch (error) {
+      setMensajeClave(error instanceof Error ? error.message : 'No se pudo contactar con el servidor.');
+    } finally {
+      setCambiandoClave(false);
     }
   };
 
@@ -227,12 +299,78 @@ export function PerfilScreen({
         )}
 
         {(tab === 'seguidores' || tab === 'siguiendo' || tab === 'amigos') && (
-          <section className="panel perfil-vacio-social">
-            <span className="perfil-vacio-sello" aria-hidden="true">♡</span>
-            <span className="hud-etiqueta">Tu comunidad Candy Car</span>
-            <h2>{tab === 'seguidores' ? 'Aquí verás quién te sigue' : tab === 'siguiendo' ? 'Aquí verás a quién sigues' : 'Aquí estarán tus amigos'}</h2>
-            <p>La lista se activará al conectar las cuentas. Por ahora puedes jugar y conservar tu perfil local.</p>
-            <button className="chip" onClick={() => setTab('cuenta')}>Conocer el acceso a cuenta</button>
+          <section className="panel perfil-social-panel">
+            <div className="perfil-panel-heading">
+              <h3 className="panel-titulo">Buscar jugadores y agregar amigos</h3>
+              <small>Busca por nombre o por @usuario</small>
+            </div>
+            {!cuenta ? (
+              <div className="perfil-social-aviso">
+                <span className="perfil-aviso-icono" aria-hidden="true">i</span>
+                <span>Inicia sesión o crea una cuenta para buscar jugadores y enviar solicitudes.</span>
+                <button className="chip" onClick={() => setTab('cuenta')}>Ir a Cuenta</button>
+              </div>
+            ) : (
+              <>
+                <label className="social-busqueda">
+                  <span>Buscar jugadores</span>
+                  <input
+                    type="search"
+                    value={busquedaSocial}
+                    onChange={(event) => { setBusquedaSocial(event.target.value); setMensajeSocial(''); }}
+                    placeholder="Escribe al menos 2 letras"
+                    aria-label="Buscar cuentas por nombre o usuario"
+                    minLength={2}
+                  />
+                </label>
+                {!cuentaConectada && <p className="social-ayuda">Conéctate a internet para buscar y administrar amigos.</p>}
+                {mensajeSocial && <p className="cuenta-error" role="status">{mensajeSocial}</p>}
+                {cargandoSocial && <p className="social-ayuda">Buscando…</p>}
+                {busquedaSocial.trim().length >= 2 && !cargandoSocial && cuentaConectada && resultadosSociales.length === 0 && (
+                  <p className="social-ayuda">No encontramos cuentas con ese nombre.</p>
+                )}
+                <div className="social-lista">
+                  {resultadosSociales.map((perfil) => (
+                    <article className="social-jugador" key={perfil.id}>
+                      <div className="social-jugador-datos">
+                        {perfil.avatar ? <img src={perfil.avatar} alt="" /> : <span className="social-avatar">{perfil.nombre.slice(0, 1).toUpperCase()}</span>}
+                        <span><strong>{perfil.nombre}</strong><small>@{perfil.usuario}</small></span>
+                      </div>
+                      {perfil.relacion.amistad === 'amigos' ? <span className="social-estado">Amigos</span>
+                        : perfil.relacion.amistad === 'pendiente-enviada' ? <span className="social-estado">Solicitud enviada</span>
+                          : perfil.relacion.amistad === 'pendiente-recibida' ? (
+                            <div className="social-acciones">
+                              <button className="chip" onClick={() => void responderSolicitudAmistad(perfil.id, true)}>Aceptar</button>
+                              <button className="boton-texto" onClick={() => void responderSolicitudAmistad(perfil.id, false)}>Rechazar</button>
+                            </div>
+                          ) : <button className="chip" onClick={() => void enviarSolicitudAmistad(perfil.id)}>Agregar amigo</button>}
+                    </article>
+                  ))}
+                </div>
+
+                {tab === 'amigos' && (
+                  <>
+                    <h3 className="panel-titulo social-subtitulo">Solicitudes recibidas ({comunidad.solicitudes.length})</h3>
+                    {comunidad.solicitudes.length === 0 ? <p className="social-ayuda">No tienes solicitudes pendientes.</p> : (
+                      <div className="social-lista">
+                        {comunidad.solicitudes.map(({ de }) => <article className="social-jugador" key={de.id}>
+                          <div className="social-jugador-datos"><span className="social-avatar">{de.nombre.slice(0, 1).toUpperCase()}</span><span><strong>{de.nombre}</strong><small>@{de.usuario}</small></span></div>
+                          <div className="social-acciones"><button className="chip" onClick={() => void responderSolicitudAmistad(de.id, true)}>Aceptar</button><button className="boton-texto" onClick={() => void responderSolicitudAmistad(de.id, false)}>Rechazar</button></div>
+                        </article>)}
+                      </div>
+                    )}
+                    <h3 className="panel-titulo social-subtitulo">Mis amigos ({comunidad.amigos.length})</h3>
+                    {comunidad.amigos.length === 0 ? <p className="social-ayuda">Todavía no tienes amigos. Búscalos arriba.</p> : (
+                      <div className="social-lista">
+                        {comunidad.amigos.map((amigo) => <article className="social-jugador" key={amigo.id}>
+                          <div className="social-jugador-datos">{amigo.avatar ? <img src={amigo.avatar} alt="" /> : <span className="social-avatar">{amigo.nombre.slice(0, 1).toUpperCase()}</span>}<span><strong>{amigo.nombre}</strong><small>@{amigo.usuario} · {amigo.presencia === 'desconectado' ? 'Desconectado' : amigo.presencia === 'en-carrera' ? 'En carrera' : 'En línea'}</small></span></div>
+                        </article>)}
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )}
           </section>
         )}
 
@@ -261,6 +399,13 @@ export function PerfilScreen({
                   <h2>¡Qué bueno verte, {cuenta.perfil.nombre}!</h2>
                   <p>{cuentaConectada ? 'Tu cuenta está conectada. Tu piloto y tu comunidad te esperan en la pista.' : 'Tu sesión sigue guardada; vuelve a conectarte para acceder a tu comunidad.'}</p>
                   <div className={`cuenta-perfil-resumen${cuentaConectada ? '' : ' desconectada'}`}><img src={retrato.webp} alt="" /><span><strong>{cuenta.perfil.nombre}</strong><small>@{cuenta.perfil.usuario}</small></span><i>{cuentaConectada ? 'EN LÍNEA' : 'SIN CONEXIÓN'}</i></div>
+                  <h3 className="panel-titulo">Cambiar contraseña</h3>
+                  <form className="perfil-form-preview" onSubmit={(event) => void cambiarClave(event)}>
+                    <label>Contraseña actual<input type="password" autoComplete="current-password" minLength={6} maxLength={128} value={claveActual} onChange={(event) => setClaveActual(event.target.value)} required /></label>
+                    <label>Nueva contraseña<input type="password" autoComplete="new-password" minLength={6} maxLength={128} value={claveNueva} onChange={(event) => setClaveNueva(event.target.value)} placeholder="Mínimo 6 caracteres" required /></label>
+                    {mensajeClave && <p className="cuenta-error" role="status">{mensajeClave}</p>}
+                    <button className="cuenta-submit" type="submit" disabled={cambiandoClave || !cuentaConectada}>{cambiandoClave ? 'Guardando…' : 'Guardar contraseña'}<span>→</span></button>
+                  </form>
                   <button className="cuenta-logout" onClick={() => void accountClient.logout()}>Cerrar sesión</button>
                 </div>
               ) : (
@@ -367,8 +512,8 @@ export function SettingsScreen({
               marginBottom: 0,
             }}
           >
-            La calidad gráfica se guarda pero todavía no cambia el render: los ajustes de
-            sombras y resolución llegan en el Hito 5.
+            Bajo reduce la resolución y desactiva sombras; medio usa resolución equilibrada;
+            alto activa antialiasing, más resolución y sombras. Se aplica al iniciar la carrera.
           </p>
         </div>
 
@@ -382,8 +527,16 @@ export function SettingsScreen({
               fontWeight: 700,
             }}
           >
-            El audio sintetizado llega en el Hito 5. Los controles ya guardan tu preferencia.
+            Puedes activar el audio oficial de Plan B en YouTube durante la carrera. El reproductor debe permanecer visible y el volumen se cambia desde sus propios controles.
           </p>
+          <label className="ajuste-youtube">
+            <input
+              type="checkbox"
+              checked={settings.youtubeMusic}
+              onChange={(e) => onChange({ youtubeMusic: e.target.checked })}
+            />
+            Mostrar «Candy» de Plan B en YouTube durante la carrera
+          </label>
           {(
             [
               ['musicVolume', 'Música'],

@@ -49,6 +49,17 @@ convierte en volante: lo giras como si fuera el timón de verdad.
 > avisa de que el certificado no es de una autoridad conocida — es normal, lo
 > firma tu propio PC. Le dices «continuar» y listo.
 
+### Jugar directamente en el celular
+
+Abre el juego en el navegador del teléfono y empieza una carrera: los controles
+táctiles aparecen automáticamente. No hace falta emparejar el móvil ni escanear
+un QR. Desliza el dedo por **Volante** para girar; mantén **Gas** o **Freno**
+para acelerar o frenar. También puedes mantener **Derrape**, **Objeto** o
+**Rescate**. El botón de pausa está arriba a la derecha.
+
+Esto es distinto de usar el teléfono como volante inalámbrico de una carrera
+que se juega en la computadora; para ese modo, sigue los pasos de arriba.
+
 ---
 
 ## Qué tiene
@@ -62,7 +73,7 @@ convierte en volante: lo giras como si fuera el timón de verdad.
 | 🎁 **7 objetos** | Repartidos según tu posición: quien va último recibe ataque, quien va primero defensa |
 | 🤖 **Rivales con IA** | Siguen la trazada, derrapan y usan objetos |
 | 🌐 **Multijugador** | Salas con código de 5 letras, servidor con autoridad |
-| 📱 **Volante en el móvil** | Por sensores de movimiento o táctil |
+| 📱 **Jugar en el móvil** | Controles táctiles en pantalla o teléfono como volante inalámbrico |
 | 👥 **Perfil y amigos** | Login opcional, seguidores, solicitudes y chat |
 
 ---

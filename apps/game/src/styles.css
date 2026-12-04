@@ -1583,6 +1583,34 @@ button {
   min-width: 128px;
 }
 
+/* Reserva la franja superior central para el reproductor visible de YouTube. */
+.carrera.con-musica-youtube .hud-vuelta {
+  top: max(268px, calc(env(safe-area-inset-top) + 260px));
+  right: 1rem;
+  left: auto;
+  transform: none;
+  text-align: right;
+}
+
+.entrenamiento-guia {
+  position: absolute;
+  z-index: 10;
+  top: max(270px, calc(env(safe-area-inset-top) + 260px));
+  left: max(12px, env(safe-area-inset-left));
+  display: grid;
+  gap: 5px;
+  width: min(250px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border: 2px solid rgba(255,255,255,.7);
+  border-radius: 14px;
+  background: rgba(255,250,243,.92);
+  box-shadow: 0 5px 18px rgba(0,0,0,.22);
+  color: var(--chocolate);
+  font: 800 11px/1.35 var(--texto-fuente);
+}
+.entrenamiento-guia strong { font: 700 1rem/1.1 var(--display); }
+.entrenamiento-guia .completado { color: #39845a; }
+
 .hud-etiqueta {
   font-family: var(--texto-fuente);
   font-size: 0.62rem;
@@ -2856,6 +2884,23 @@ input[type='checkbox'] {
   line-height: 1.5;
 }
 
+.perfil-social-panel { display: grid; gap: .8rem; text-align: left; }
+.social-busqueda { display: grid; gap: .35rem; color: var(--chocolate); font-size: .8rem; font-weight: 900; }
+.social-busqueda input { width: 100%; min-height: 46px; padding: 0 .85rem; border: 2px solid var(--crema-borde); border-radius: 12px; background: #fff; color: var(--chocolate); font: 700 .9rem/1 var(--texto-fuente); }
+.social-busqueda input:focus { outline: 3px solid rgba(232,62,117,.2); border-color: var(--fresa); }
+.social-ayuda { margin: 0; color: var(--texto-suave); font-size: .82rem; }
+.social-subtitulo { margin: .8rem 0 0; }
+.social-lista { display: grid; gap: .5rem; }
+.social-jugador { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; padding: .65rem; border: 1px solid var(--crema-borde); border-radius: 14px; background: var(--blanco-calido); }
+.social-jugador-datos { display: flex; align-items: center; gap: .6rem; min-width: 0; }
+.social-jugador-datos > span:last-child { display: grid; gap: .15rem; min-width: 0; }
+.social-jugador-datos strong { overflow: hidden; color: var(--chocolate); text-overflow: ellipsis; }
+.social-jugador-datos small { color: var(--texto-suave); font-size: .72rem; }
+.social-jugador-datos img,
+.social-avatar { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: #ffe1ea; color: var(--frambuesa); font: 800 1rem/1 var(--display); }
+.social-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.social-estado { padding: .45rem .7rem; border-radius: 99px; background: #f5ead8; color: var(--chocolate-suave); font-size: .75rem; font-weight: 850; }
+
 .perfil-cuenta-panel { display: grid; gap: 0.8rem; }
 .perfil-cuenta-intro { display: flex; align-items: center; gap: 1rem; }
 .perfil-cuenta-intro .perfil-vacio-sello { flex: 0 0 auto; margin: 0; }
@@ -3452,4 +3497,50 @@ input[type='checkbox'] {
   .tactil-gas { min-height: 52px; }
   .tactil-boton { min-height: 46px; }
   .tactil-der .tactil-boton { min-height: 36px; }
+}
+
+.youtube-musica-global {
+  position: fixed;
+  z-index: 45;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  width: clamp(200px, 30vw, 320px);
+  padding: 8px;
+  border: 1px solid rgba(255,255,255,.7);
+  border-radius: 14px;
+  background: rgba(38,24,22,.94);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(0,0,0,.28);
+  transform: translateX(-50%);
+  font: 700 12px/1.3 var(--texto-fuente);
+}
+
+.youtube-musica-titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 7px; }
+.youtube-musica-titulo a { color: #ffd166; text-decoration: underline; }
+.youtube-musica-global iframe { display: block; width: 100%; height: 200px; border: 0; border-radius: 8px; background: #000; }
+.youtube-musica-global small { display: block; padding: 6px 2px 0; color: rgba(255,255,255,.75); font-size: 10px; }
+
+@media (max-width: 620px) {
+  .youtube-musica-global { width: clamp(200px, 58vw, 270px); }
+}
+
+.intro-velo { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: rgba(40,22,17,.68); backdrop-filter: blur(7px); }
+.intro-tarjeta { box-sizing: border-box; width: calc(100vw - 32px); max-width: 760px; min-width: 0; max-height: 100%; overflow-x: hidden; overflow-y: auto; padding: clamp(1.1rem,4vw,2rem); border: 3px solid var(--crema-borde); border-radius: 26px; background: var(--blanco-calido); color: var(--chocolate); box-shadow: var(--sombra-l); }
+.intro-encabezado { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.intro-cerrar { display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: #f7e9d9; color: var(--chocolate); font-size: 1.6rem; cursor: pointer; }
+.intro-tarjeta > h1 { margin: .65rem 0 .2rem; font: 700 clamp(1.8rem,5vw,2.6rem)/1.1 var(--display); }
+.intro-tarjeta > p { margin: 0 0 1rem; color: var(--texto-suave); }
+.intro-opciones { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8rem; }
+.intro-opciones article { display: flex; flex-direction: column; align-items: flex-start; gap: .45rem; min-width: 0; padding: 1rem; border: 2px solid var(--crema-borde); border-radius: 18px; background: #fff; }
+.intro-icono { font-size: 1.7rem; }
+.intro-opciones h2 { margin: 0; font: 700 1.25rem/1.1 var(--display); }
+.intro-opciones p { margin: 0; color: var(--texto-suave); font-size: .85rem; line-height: 1.5; }
+.intro-opciones small { color: var(--texto-suave); font-size: .72rem; line-height: 1.5; }
+.intro-opciones .boton-grande,
+.intro-opciones .boton-texto { margin-top: auto; }
+.intro-despues { display: block; margin: .85rem auto 0; padding: .5rem; border: 0; background: transparent; color: var(--texto-suave); font: 700 .82rem var(--texto-fuente); text-decoration: underline; cursor: pointer; }
+
+@media (max-width: 560px) {
+  .intro-opciones { grid-template-columns: 1fr; }
+  .intro-opciones article { gap: .4rem; }
 }

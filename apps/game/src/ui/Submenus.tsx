@@ -87,10 +87,16 @@ export function SubmenuJugar({
   onBack,
   onCarreraRapida,
   onConduccionLibre,
+  onContrarreloj,
+  onEntrenamiento,
+  onCampeonato,
 }: {
   onBack: () => void;
   onCarreraRapida: () => void;
   onConduccionLibre: () => void;
+  onContrarreloj: () => void;
+  onEntrenamiento: () => void;
+  onCampeonato: () => void;
 }): JSX.Element {
   return (
     <Envoltorio>
@@ -121,21 +127,21 @@ export function SubmenuJugar({
               titulo: 'Contrarreloj',
               desc: 'Solo contra el cronómetro, con fantasma',
               icono: <IconoCronometro />,
-              pronto: 'Hito 4',
+              onClick: onContrarreloj,
             },
             {
               id: 'entrenamiento',
               titulo: 'Entrenamiento',
               desc: 'Aprende a derrapar y a usar el nitro',
               icono: <IconoEntrenamiento />,
-              pronto: 'Hito 4',
+              onClick: onEntrenamiento,
             },
             {
               id: 'campeonato',
               titulo: 'Campeonato',
               desc: 'Los 6 mundos seguidos, con puntos y trofeo',
               icono: <IconoTrofeo />,
-              pronto: 'Hito 4',
+              onClick: onCampeonato,
             },
           ]}
         />

@@ -146,6 +146,7 @@ export function validarClave(clave: string): string | null {
 export const CUENTA = {
   registrar: 'cuenta:registrar',
   entrar: 'cuenta:entrar',
+  cambiarClave: 'cuenta:cambiar-clave',
   reanudar: 'cuenta:reanudar',
   salir: 'cuenta:salir',
   editar: 'cuenta:editar',

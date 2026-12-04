@@ -606,6 +606,16 @@ io.on('connection', (socket) => {
     ack?.(r);
   });
 
+  socket.on(CUENTA.cambiarClave, async (payload: unknown, ack?: (r: unknown) => void) => {
+    const token = sesionDeSocket.get(socket.id);
+    if (!token || !cuentas.cuentaPorToken(token)) {
+      ack?.({ ok: false, error: 'Inicia sesión para cambiar tu contraseña.' });
+      return;
+    }
+    const { claveActual, claveNueva } = (payload ?? {}) as Record<string, unknown>;
+    ack?.(await cuentas.cambiarClave(token, String(claveActual ?? ''), String(claveNueva ?? '')));
+  });
+
   socket.on(CUENTA.reanudar, (payload: unknown, ack?: (r: unknown) => void) => {
     const token = String((payload as { token?: string })?.token ?? '');
     const sesion = cuentas.reanudar(token);
@@ -642,7 +652,8 @@ io.on('connection', (socket) => {
 
   socket.on(CUENTA.buscar, (payload: unknown, ack?: (r: unknown) => void) => {
     const texto = String((payload as { texto?: string })?.texto ?? '');
-    ack?.(cuentas.buscar(texto));
+    const quienBusca = cuentaDeSocket(socket.id);
+    ack?.(cuentas.buscar(texto).map((perfil) => social.perfilCon(quienBusca, perfil.id)).filter(Boolean));
   });
 
   socket.on(CUENTA.verPerfil, (payload: unknown, ack?: (r: unknown) => void) => {

@@ -41,6 +41,56 @@ export interface TrackRecord {
   races: number;
 }
 
+export interface GhostPoint {
+  tMs: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+export interface LapGhost {
+  lapMs: number;
+  points: GhostPoint[];
+}
+
+const GHOSTS_STORAGE_KEY = 'candycar.ghosts.v1';
+
+export function loadLapGhost(trackId: TrackId): LapGhost | null {
+  try {
+    const raw = localStorage.getItem(GHOSTS_STORAGE_KEY);
+    if (!raw) return null;
+    const ghosts = JSON.parse(raw) as Partial<Record<TrackId, LapGhost>>;
+    const ghost = ghosts[trackId];
+    if (!ghost || !Number.isFinite(ghost.lapMs) || !Array.isArray(ghost.points) || ghost.points.length < 2) return null;
+    return ghost;
+  } catch {
+    return null;
+  }
+}
+
+/** Guarda el fantasma solo cuando la vuelta supera el récord anterior. */
+export function saveLapGhost(trackId: TrackId, ghost: LapGhost): boolean {
+  if (!Number.isFinite(ghost.lapMs) || ghost.lapMs <= 0 || ghost.points.length < 2) return false;
+  const anterior = loadLapGhost(trackId);
+  if (anterior && anterior.lapMs <= ghost.lapMs) return false;
+  try {
+    const raw = localStorage.getItem(GHOSTS_STORAGE_KEY);
+    const ghosts = raw ? JSON.parse(raw) as Partial<Record<TrackId, LapGhost>> : {};
+    ghosts[trackId] = {
+      lapMs: Math.round(ghost.lapMs),
+      points: ghost.points.slice(0, 6000).map((point) => ({
+        tMs: Math.round(point.tMs), x: Number(point.x.toFixed(3)), y: Number(point.y.toFixed(3)),
+        z: Number(point.z.toFixed(3)), yaw: Number(point.yaw.toFixed(4)),
+      })),
+    };
+    localStorage.setItem(GHOSTS_STORAGE_KEY, JSON.stringify(ghosts));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface Progression {
   version: number;
   coins: number;
@@ -139,6 +189,7 @@ export interface Settings {
   trackId: TrackId;
   musicVolume: number;
   sfxVolume: number;
+  youtubeMusic: boolean;
   reducedMotion: boolean;
   quality: 'bajo' | 'medio' | 'alto';
   /**
@@ -158,6 +209,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trackId: 'candy-kingdom',
   musicVolume: 0.5,
   sfxVolume: 0.8,
+  youtubeMusic: true,
   reducedMotion: false,
   quality: 'alto',
   avatar: null,

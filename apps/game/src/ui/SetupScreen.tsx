@@ -42,6 +42,7 @@ export interface SetupScreenProps {
   /** El modo libre conserva sus ajustes simples, pero sigue el mismo flujo. */
   simple?: boolean;
   startLabel?: string;
+  mode?: 'libre' | 'contrarreloj' | 'entrenamiento';
 }
 
 function IndicadorPasos({ paso }: { paso: SetupStep }): JSX.Element {
@@ -70,6 +71,7 @@ export function SetupScreen({
   title,
   simple = false,
   startLabel = '¡A CORRER!',
+  mode,
 }: SetupScreenProps): JSX.Element {
   const [paso, setPaso] = useState<SetupStep>('personaje');
   const personaje = getCharacter(settings.character);
@@ -160,12 +162,16 @@ export function SetupScreen({
               </div>
             </section>
 
-            {simple ? (
+            {mode || simple ? (
               <section className="panel setup-free-note">
                 <span className="setup-free-icon" aria-hidden="true">✦</span>
                 <div>
-                  <h2 className="panel-titulo">Conducción libre</h2>
-                  <p>Explora el circuito y practica a tu ritmo. Sin vueltas ni rivales.</p>
+                  <h2 className="panel-titulo">{mode === 'contrarreloj' ? 'Contrarreloj' : mode === 'entrenamiento' ? 'Entrenamiento' : 'Conducción libre'}</h2>
+                  <p>{mode === 'contrarreloj'
+                    ? 'Una vuelta, sin rivales. Corre contra tu mejor tiempo y su fantasma.'
+                    : mode === 'entrenamiento'
+                      ? 'Practica aceleración, derrape y objetos sin rivales ni presión de tiempo.'
+                      : 'Explora el circuito y practica a tu ritmo. Sin vueltas ni rivales.'}</p>
                 </div>
               </section>
             ) : (

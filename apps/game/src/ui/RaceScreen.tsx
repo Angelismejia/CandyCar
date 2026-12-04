@@ -14,7 +14,7 @@ import { Hud } from './Hud.js';
 import { phoneLink } from '../net/phoneLink.js';
 import { salaCliente } from '../net/salaCliente.js';
 import type { CarreraOnline } from '../net/carreraOnline.js';
-import { formatTime, recordRace } from '../util.js';
+import { formatTime, loadLapGhost, recordRace, saveLapGhost, type GhostPoint } from '../util.js';
 import { ControlesTactiles, tieneTactil } from './ControlesTactiles.js';
 import type { TouchInput } from '../input/localInput.js';
 
@@ -24,7 +24,12 @@ export interface RaceScreenProps {
   online?: CarreraOnline;
   /** Modo libre: sin vueltas ni resultados, solo conducir. */
   freeRoam?: boolean;
+  timeTrial?: boolean;
+  training?: boolean;
+  championship?: { round: number; total: number; points: Record<string, number> };
+  onRaceComplete?: (rows: RaceResultRow[]) => void;
   showFps?: boolean;
+  youtubeMusic?: boolean;
   onExit: () => void;
   onRestart: () => void;
 }
@@ -39,13 +44,22 @@ export function RaceScreen({
   options,
   online,
   freeRoam = false,
+  timeTrial = false,
+  training = false,
+  championship,
+  onRaceComplete,
   showFps = false,
+  youtubeMusic = false,
   onExit,
   onRestart,
 }: RaceScreenProps): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<RaceEngine | null>(null);
   const finishedRef = useRef(false);
+  const vueltaActualRef = useRef(1);
+  const inicioVueltaMsRef = useRef(0);
+  const puntosFantasmaRef = useRef<GhostPoint[]>([]);
+  const itemAnteriorRef = useRef(false);
 
   const [snapshot, setSnapshot] = useState<HudSnapshot | null>(null);
   const [paused, setPaused] = useState(false);
@@ -54,6 +68,7 @@ export function RaceScreen({
   /** Nombre del jugador que lleva el volante del telefono, si hay alguno. */
   const [mandoTelefono, setMandoTelefono] = useState<string | null>(null);
   const [dispositivoTactil] = useState(tieneTactil);
+  const [objetivosEntrenamiento, setObjetivosEntrenamiento] = useState({ velocidad: false, derrape: false, objeto: false, usarObjeto: false });
 
   const cambiarControlTactil = useCallback(
     (touch: TouchInput) => engineRef.current?.setTouch(touch),
@@ -64,9 +79,21 @@ export function RaceScreen({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const engine = new RaceEngine(canvas, { ...options, online });
+    const mejorFantasma = timeTrial && !online ? loadLapGhost(options.trackId) : null;
+    const engine = new RaceEngine(canvas, { ...options, online, ghost: mejorFantasma });
     engineRef.current = engine;
     setMinimapPath(engine.minimapPath);
+    const corredorInicial = engine.simulation.getRacer(engine.playerId);
+    if (corredorInicial) {
+      vueltaActualRef.current = corredorInicial.progress.lap;
+      puntosFantasmaRef.current = [{
+        tMs: 0,
+        x: corredorInicial.sim.state.position.x,
+        y: corredorInicial.sim.state.position.y,
+        z: corredorInicial.sim.state.position.z,
+        yaw: corredorInicial.sim.state.yaw,
+      }];
+    }
 
     // Gancho de depuracion solo en desarrollo: permite inspeccionar la carrera
     // desde la consola del navegador (window.__candyCar.simulation...).
@@ -106,6 +133,47 @@ export function RaceScreen({
       setSnapshot(s);
       setPaused(engine.isPaused);
 
+      if (timeTrial && !online) {
+        const corredor = engine.simulation.getRacer(engine.playerId);
+        if (corredor) {
+          const lap = corredor.progress.lap;
+          if (lap !== vueltaActualRef.current) {
+            const vueltaMs = corredor.progress.lapTimes[corredor.progress.lapTimes.length - 1];
+            if (vueltaMs && puntosFantasmaRef.current.length > 1) {
+              const ultimo = corredor.sim.state;
+              const ghost: GhostPoint[] = [...puntosFantasmaRef.current, {
+                tMs: vueltaMs,
+                x: ultimo.position.x,
+                y: ultimo.position.y,
+                z: ultimo.position.z,
+                yaw: ultimo.yaw,
+              }];
+              saveLapGhost(options.trackId, { lapMs: vueltaMs, points: ghost });
+            }
+            vueltaActualRef.current = lap;
+            inicioVueltaMsRef.current = s.raceTimeMs;
+            puntosFantasmaRef.current = [];
+          }
+          const tMs = Math.max(0, s.raceTimeMs - inicioVueltaMsRef.current);
+          const ultimo = puntosFantasmaRef.current[puntosFantasmaRef.current.length - 1];
+          if (s.phase === 'corriendo' && (!ultimo || tMs - ultimo.tMs >= 80)) {
+            const state = corredor.sim.state;
+            puntosFantasmaRef.current.push({ tMs, x: state.position.x, y: state.position.y, z: state.position.z, yaw: state.yaw });
+          }
+        }
+      }
+
+      if (training) {
+        const tieneObjeto = s.item !== null;
+        setObjetivosEntrenamiento((prev) => ({
+          velocidad: prev.velocidad || s.speedKmh >= 35,
+          derrape: prev.derrape || s.driftCharge > 0.05 || (s.boosting && s.driftCharge > 0),
+          objeto: prev.objeto || tieneObjeto,
+          usarObjeto: prev.usarObjeto || (itemAnteriorRef.current && !tieneObjeto),
+        }));
+        itemAnteriorRef.current = tieneObjeto;
+      }
+
       // Telemetría para la pantalla del móvil (10 veces por segundo, que es
       // el ritmo al que el motor publica; más sería gastar batería a cambio
       // de nada perceptible).
@@ -131,6 +199,7 @@ export function RaceScreen({
       finishedRef.current = true;
 
       const rows = engine.simulation.results();
+      onRaceComplete?.(rows);
       const mine = rows.find((r) => r.racerId === engine.playerId);
       let nuevoRecordVuelta = false;
       let nuevoRecordCarrera = false;
@@ -189,7 +258,7 @@ export function RaceScreen({
   const track = getTrack(options.trackId);
 
   return (
-    <div className="carrera">
+    <div className={`carrera${youtubeMusic ? ' con-musica-youtube' : ''}`}>
       <canvas ref={canvasRef} className="lienzo" />
 
       {snapshot && snapshot.screenSplatter > 0 && (
@@ -202,6 +271,23 @@ export function RaceScreen({
 
       {snapshot && !finish && (
         <Hud snapshot={snapshot} minimapPath={minimapPath} showFps={showFps} />
+      )}
+
+      {training && snapshot && !finish && (
+        <section className="entrenamiento-guia" aria-label="Objetivos de entrenamiento">
+          <span className="hud-etiqueta">Práctica de conducción</span>
+          <strong>Completa estos pasos</strong>
+          {([
+            ['velocidad', 'Acelera hasta 35 km/h'],
+            ['derrape', 'Mantén un derrape'],
+            ['objeto', 'Recoge una caja de objeto'],
+            ['usarObjeto', 'Usa el objeto'],
+          ] as const).map(([key, label]) => (
+            <span className={objetivosEntrenamiento[key] ? 'completado' : ''} key={key}>
+              {objetivosEntrenamiento[key] ? '✓' : '○'} {label}
+            </span>
+          ))}
+        </section>
       )}
 
       {dispositivoTactil && snapshot && !paused && !finish && !mandoTelefono && (
@@ -328,6 +414,7 @@ export function RaceScreen({
               rows={finish.rows}
               playerId="jugador-1"
               trackName={track.name}
+              championship={championship}
               nuevoRecordVuelta={finish.nuevoRecordVuelta}
               nuevoRecordCarrera={finish.nuevoRecordCarrera}
               onRestart={onRestart}
@@ -344,6 +431,7 @@ interface ResultsProps {
   rows: RaceResultRow[];
   playerId: string;
   trackName: string;
+  championship?: { round: number; total: number; points: Record<string, number> };
   nuevoRecordVuelta: boolean;
   nuevoRecordCarrera: boolean;
   onRestart: () => void;
@@ -354,6 +442,7 @@ function Results({
   rows,
   playerId,
   trackName,
+  championship,
   nuevoRecordVuelta,
   nuevoRecordCarrera,
   onRestart,
@@ -374,6 +463,17 @@ function Results({
           ? ` · ${formatTime(mine.totalTime)}`
           : ''}
       </p>
+
+      {championship && (
+        <section className="panel campeonato-resumen">
+          <h3 className="panel-titulo">Copa de dulces · carrera {championship.round + 1} de {championship.total}</h3>
+          <div className="campeonato-puntos">
+            {Object.entries(championship.points).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([nombre, puntos], i) => (
+              <div key={nombre}><strong>{i + 1}.</strong><span>{nombre}</span><b>{puntos} pts</b></div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {(nuevoRecordVuelta || nuevoRecordCarrera) && (
         <p style={{ textAlign: 'center', color: 'var(--oro)', fontWeight: 700 }}>
@@ -436,7 +536,7 @@ function Results({
           ← Menú principal
         </button>
         <button className="boton-grande" onClick={onRestart}>
-          Repetir carrera
+          {championship ? championship.round + 1 < championship.total ? 'Siguiente mundo' : 'Terminar campeonato' : 'Repetir carrera'}
         </button>
       </div>
     </>

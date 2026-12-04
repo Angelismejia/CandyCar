@@ -159,7 +159,7 @@ export function MainMenu({ settings, onAction }: MainMenuProps): JSX.Element {
           </button>
 
           <nav className="fila-nav">
-            <BotonCaramelo etiqueta="Campeonato" icono={<IconoTrofeo />} pronto="Hito 4" />
+            <BotonCaramelo etiqueta="Campeonato" icono={<IconoTrofeo />} onClick={() => onAction('campeonato')} />
             <BotonCaramelo
               etiqueta="Multijugador"
               icono={<IconoMando />}

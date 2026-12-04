@@ -245,6 +245,43 @@ export class AlmacenCuentas {
     return { ok: true, sesion: this.abrirSesion(cuenta) };
   }
 
+  /** Cambia la clave de una sesión activa tras comprobar la clave actual. */
+  async cambiarClave(
+    token: string,
+    claveActual: string,
+    claveNueva: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    const ref = this.sesiones.get(token);
+    const cuenta = ref && Date.now() <= ref.expira ? this.cuentas.get(ref.id) : undefined;
+    if (!cuenta) return { ok: false, error: 'Tu sesión caducó. Inicia sesión de nuevo.' };
+
+    const intento = this.intentos.get(cuenta.usuarioNormalizado);
+    if (intento && intento.fallos >= 8 && Date.now() - intento.desde < 15 * 60 * 1000) {
+      return { ok: false, error: 'Demasiados intentos fallidos. Espera unos minutos.' };
+    }
+
+    const errClave = validarClave(claveNueva);
+    if (errClave) return { ok: false, error: errClave };
+    if (claveActual.length < LIMITES.claveMin || claveActual.length > LIMITES.claveMax) {
+      this.anotarFallo(cuenta.usuarioNormalizado);
+      return { ok: false, error: 'La contraseña actual no es correcta.' };
+    }
+    const hashActual = await scryptAsync(claveActual, Buffer.from(cuenta.sal, 'hex'), LARGO_HASH);
+    const hashGuardado = Buffer.from(cuenta.hash, 'hex');
+    if (hashActual.length !== hashGuardado.length || !timingSafeEqual(hashActual, hashGuardado)) {
+      this.anotarFallo(cuenta.usuarioNormalizado);
+      return { ok: false, error: 'La contraseña actual no es correcta.' };
+    }
+
+    const sal = randomBytes(32);
+    const hash = await scryptAsync(claveNueva, sal, LARGO_HASH);
+    cuenta.sal = sal.toString('hex');
+    cuenta.hash = hash.toString('hex');
+    this.intentos.delete(cuenta.usuarioNormalizado);
+    this.guardar();
+    return { ok: true };
+  }
+
   /** Recupera la sesión de un token guardado. */
   reanudar(token: string): Sesion | null {
     const ref = this.sesiones.get(token);

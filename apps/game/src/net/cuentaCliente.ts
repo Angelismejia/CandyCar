@@ -1,8 +1,13 @@
 import { io, type Socket } from 'socket.io-client';
-import { CUENTA, type RespuestaCuenta, type Sesion } from '@candy-car/shared';
+import {
+  CUENTA, SOCIAL, SOCIAL_SRV,
+  type PerfilConRelacion, type RespuestaCuenta, type ResumenAmigo,
+  type Sesion, type SolicitudAmistad,
+} from '@candy-car/shared';
 
 const SESSION_KEY = 'candycar.cuenta.token';
 type Listener = (session: Sesion | null, connected: boolean) => void;
+export interface SocialSnapshot { amigos: ResumenAmigo[]; solicitudes: SolicitudAmistad[] }
 
 function serverUrl(): string {
   const configured = import.meta.env.VITE_SERVER_URL as string | undefined;
@@ -15,6 +20,8 @@ function serverUrl(): string {
 class AccountClient {
   private socket: Socket | null = null;
   private listeners = new Set<Listener>();
+  private socialListeners = new Set<(snapshot: SocialSnapshot) => void>();
+  private socialSnapshot: SocialSnapshot = { amigos: [], solicitudes: [] };
   private session: Sesion | null = null;
   private connected = false;
   private resumePending = false;
@@ -30,6 +37,14 @@ class AccountClient {
     if (this.socket) return;
     const socket = io(serverUrl(), { transports: ['websocket', 'polling'], reconnection: true, timeout: 8000 });
     this.socket = socket;
+    socket.on(SOCIAL_SRV.amigos, (amigos: ResumenAmigo[]) => {
+      this.socialSnapshot = { ...this.socialSnapshot, amigos };
+      this.notifySocial();
+    });
+    socket.on(SOCIAL_SRV.solicitudes, (solicitudes: SolicitudAmistad[]) => {
+      this.socialSnapshot = { ...this.socialSnapshot, solicitudes };
+      this.notifySocial();
+    });
     socket.on('connect', () => {
       this.connected = true;
       this.notify();
@@ -68,6 +83,29 @@ class AccountClient {
     const response = await this.emit<RespuestaCuenta>(CUENTA.registrar, datos);
     if (response.sesion) this.setSession(response.sesion);
     return response;
+  }
+
+  async changePassword(claveActual: string, claveNueva: string): Promise<{ ok: boolean; error?: string }> {
+    return this.emit<{ ok: boolean; error?: string }>(CUENTA.cambiarClave, { claveActual, claveNueva });
+  }
+
+  subscribeSocial(listener: (snapshot: SocialSnapshot) => void): () => void {
+    this.socialListeners.add(listener);
+    listener(this.socialSnapshot);
+    this.connect();
+    return () => this.socialListeners.delete(listener);
+  }
+
+  searchUsers(texto: string): Promise<PerfilConRelacion[]> {
+    return this.emit<PerfilConRelacion[]>(CUENTA.buscar, { texto });
+  }
+
+  requestFriend(id: string): Promise<{ ok: boolean; error?: string; aceptada?: boolean }> {
+    return this.emit(SOCIAL.pedirAmistad, { id });
+  }
+
+  respondFriendRequest(id: string, aceptar: boolean): Promise<{ ok: boolean; error?: string }> {
+    return this.emit(SOCIAL.responderAmistad, { id, aceptar });
   }
 
   async logout(): Promise<void> {
@@ -115,6 +153,10 @@ class AccountClient {
 
   private notify(): void {
     for (const listener of this.listeners) listener(this.session, this.connected);
+  }
+
+  private notifySocial(): void {
+    for (const listener of this.socialListeners) listener(this.socialSnapshot);
   }
 }
 

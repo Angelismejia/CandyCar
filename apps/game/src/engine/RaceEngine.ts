@@ -33,6 +33,7 @@ import { ObstaclesVisual } from '../three/obstaclesMesh.js';
 import { ChaseCamera, type CameraMode } from '../three/camera.js';
 import { InputManager, type TouchInput } from '../input/localInput.js';
 import type { CarreraOnline, CorredorOnline } from '../net/carreraOnline.js';
+import type { LapGhost } from '../util.js';
 
 export interface MinimapPoint {
   x: number;
@@ -109,6 +110,11 @@ export interface RaceEngineOptions {
   skipCountdown?: boolean;
   /** Personajes que usaran los bots, en orden. */
   botCharacters?: CharacterId[];
+  /** Fantasma local de la mejor vuelta, usado por contrarreloj. */
+  ghost?: LapGhost | null;
+  /** Nivel de detalle del render local. */
+  quality?: 'bajo' | 'medio' | 'alto';
+  sfxVolume?: number;
   /**
    * Carrera online ya montada. Si viene, el motor no simula nada por su
    * cuenta: la verdad la pone el servidor y aquí solo se predice el kart
@@ -149,6 +155,7 @@ export class RaceEngine {
   private input = new InputManager();
   private obstacleAudio: AudioContext | null = null;
   private readonly heardObstacleHits = new Set<string>();
+  private ghostModel: THREE.Group | null = null;
 
   private rafId = 0;
   private lastTime = 0;
@@ -210,13 +217,14 @@ export class RaceEngine {
     });
 
     // --- Render ----------------------------------------------------------
+    const quality = options.quality ?? 'alto';
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: quality === 'alto',
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'bajo' ? 1 : quality === 'medio' ? 1.5 : 2));
+    this.renderer.shadowMap.enabled = quality !== 'bajo';
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -243,6 +251,10 @@ export class RaceEngine {
       const model = new KartModel(character, racer.kartColor);
       this.scene.add(model.group);
       this.karts.set(racer.id, model);
+    }
+    if (options.ghost && options.ghost.points.length > 1) {
+      this.ghostModel = this.createGhostModel();
+      this.scene.add(this.ghostModel);
     }
 
     // --- Minimapa ---------------------------------------------------------
@@ -287,6 +299,54 @@ export class RaceEngine {
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.chase.resize(w / Math.max(h, 1));
+  }
+
+  private createGhostModel(): THREE.Group {
+    const group = new THREE.Group();
+    const material = new THREE.MeshBasicMaterial({ color: '#b9f3ff', transparent: true, opacity: 0.42, depthWrite: false });
+    const car = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.52, 2.35), material);
+    car.position.y = 0.42;
+    group.add(car);
+    const nose = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.24, 0.75),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.56, depthWrite: false }),
+    );
+    nose.position.set(0, 0.64, 0.54);
+    group.add(nose);
+    const wheelMaterial = new THREE.MeshBasicMaterial({ color: '#a9d5e8', transparent: true, opacity: 0.48, depthWrite: false });
+    for (const x of [-0.82, 0.82]) {
+      for (const z of [-0.72, 0.72]) {
+        const wheel = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.36, 0.55), wheelMaterial);
+        wheel.position.set(x, 0.18, z);
+        group.add(wheel);
+      }
+    }
+    group.traverse((object) => { object.frustumCulled = false; });
+    return group;
+  }
+
+  private updateGhost(raceTimeMs: number): void {
+    const ghost = this.options.ghost;
+    const model = this.ghostModel;
+    if (!ghost || !model || ghost.points.length < 2) return;
+    if (this.simulation.phase === 'terminada') {
+      model.visible = false;
+      return;
+    }
+    model.visible = true;
+    const time = Math.max(0, raceTimeMs) % ghost.lapMs;
+    let nextIndex = ghost.points.findIndex((point) => point.tMs >= time);
+    if (nextIndex < 0) nextIndex = ghost.points.length - 1;
+    const next = ghost.points[nextIndex]!;
+    const previous = ghost.points[Math.max(0, nextIndex - 1)]!;
+    const f = THREE.MathUtils.clamp((time - previous.tMs) / Math.max(1, next.tMs - previous.tMs), 0, 1);
+    const deltaYaw = Math.atan2(Math.sin(next.yaw - previous.yaw), Math.cos(next.yaw - previous.yaw));
+    model.position.set(
+      THREE.MathUtils.lerp(previous.x, next.x, f),
+      THREE.MathUtils.lerp(previous.y, next.y, f),
+      THREE.MathUtils.lerp(previous.z, next.z, f),
+    );
+    model.rotation.y = previous.yaw + deltaYaw * f;
   }
 
   onHud(cb: (s: HudSnapshot) => void): () => void {
@@ -433,6 +493,7 @@ export class RaceEngine {
     }
 
     const time = this.reloj().raceTimeMs / 1000;
+    this.updateGhost(time * 1000);
     if (online) this.playOnlineObstacleImpacts(online);
 
     // --- Modelos 3D -------------------------------------------------------
@@ -538,7 +599,7 @@ export class RaceEngine {
       oscillator.frequency.setValueAtTime(360, context.currentTime);
       oscillator.frequency.exponentialRampToValueAtTime(125, context.currentTime + 0.14);
       gain.gain.setValueAtTime(0.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.16, context.currentTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.16 * Math.max(0, Math.min(1, this.options.sfxVolume ?? 0.8)), context.currentTime + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.16);
       oscillator.connect(gain).connect(context.destination);
       oscillator.start();
@@ -710,6 +771,16 @@ export class RaceEngine {
     if (this.obstacleAudio) void this.obstacleAudio.close();
     for (const kart of this.karts.values()) kart.dispose();
     this.karts.clear();
+    if (this.ghostModel) {
+      this.ghostModel.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        mesh.geometry?.dispose();
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const material of materials) material?.dispose();
+      });
+      this.ghostModel.removeFromParent();
+      this.ghostModel = null;
+    }
     this.pickups.dispose();
     this.obstacles.dispose();
     this.particles.dispose();
