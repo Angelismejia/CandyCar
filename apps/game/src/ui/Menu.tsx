@@ -14,6 +14,67 @@ import { ErrorAvatar, procesarAvatar } from './avatar.js';
 import { retratoDe } from './retratos.js';
 import { accountClient } from '../net/cuentaCliente.js';
 
+function IconoOjo(): JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function IconoOjoTachado(): JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </svg>
+  );
+}
+
+function CampoContrasena({
+  etiqueta,
+  valor,
+  autoComplete,
+  placeholder,
+  onCambio,
+}: {
+  etiqueta: string;
+  valor: string;
+  autoComplete: string;
+  placeholder?: string;
+  onCambio: (valor: string) => void;
+}): JSX.Element {
+  const [visible, setVisible] = useState(false);
+  return (
+    <label className="campo-clave">
+      {etiqueta}
+      <span className="campo-clave-caja">
+        <input
+          type={visible ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          minLength={6}
+          maxLength={128}
+          value={valor}
+          onChange={(event) => onCambio(event.target.value)}
+          placeholder={placeholder}
+          required
+        />
+        <button
+          type="button"
+          className="ojo-clave"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+          aria-pressed={visible}
+          title={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        >
+          {visible ? <IconoOjoTachado /> : <IconoOjo />}
+        </button>
+      </span>
+    </label>
+  );
+}
+
 type PerfilTab = 'resumen' | 'records' | 'seguidores' | 'siguiendo' | 'amigos' | 'cuenta';
 
 export function PerfilScreen({
@@ -401,8 +462,8 @@ export function PerfilScreen({
                   <div className={`cuenta-perfil-resumen${cuentaConectada ? '' : ' desconectada'}`}><img src={retrato.webp} alt="" /><span><strong>{cuenta.perfil.nombre}</strong><small>@{cuenta.perfil.usuario}</small></span><i>{cuentaConectada ? 'EN LÍNEA' : 'SIN CONEXIÓN'}</i></div>
                   <h3 className="panel-titulo">Cambiar contraseña</h3>
                   <form className="perfil-form-preview" onSubmit={(event) => void cambiarClave(event)}>
-                    <label>Contraseña actual<input type="password" autoComplete="current-password" minLength={6} maxLength={128} value={claveActual} onChange={(event) => setClaveActual(event.target.value)} required /></label>
-                    <label>Nueva contraseña<input type="password" autoComplete="new-password" minLength={6} maxLength={128} value={claveNueva} onChange={(event) => setClaveNueva(event.target.value)} placeholder="Mínimo 6 caracteres" required /></label>
+                    <CampoContrasena etiqueta="Contraseña actual" autoComplete="current-password" valor={claveActual} onCambio={setClaveActual} />
+                    <CampoContrasena etiqueta="Nueva contraseña" autoComplete="new-password" valor={claveNueva} onCambio={setClaveNueva} placeholder="Mínimo 6 caracteres" />
                     {mensajeClave && <p className="cuenta-error" role="status">{mensajeClave}</p>}
                     <button className="cuenta-submit" type="submit" disabled={cambiandoClave || !cuentaConectada}>{cambiandoClave ? 'Guardando…' : 'Guardar contraseña'}<span>→</span></button>
                   </form>
@@ -422,7 +483,7 @@ export function PerfilScreen({
                   <form className="perfil-form-preview" onSubmit={(event) => void enviarCuenta(event)}>
                     {vistaCuenta === 'crear' && <label>Nombre de piloto<input autoComplete="nickname" maxLength={20} value={nombreCuenta} onChange={(event) => setNombreCuenta(event.target.value)} placeholder="¿Cómo te llamarán?" required /></label>}
                     <label>Nombre de usuario<input autoComplete="username" minLength={3} maxLength={16} value={usuarioCuenta} onChange={(event) => setUsuarioCuenta(event.target.value)} placeholder="Tu usuario" required /></label>
-                    <label>Contraseña<input autoComplete={vistaCuenta === 'crear' ? 'new-password' : 'current-password'} type="password" minLength={6} maxLength={128} value={claveCuenta} onChange={(event) => setClaveCuenta(event.target.value)} placeholder="Mínimo 6 caracteres" required /></label>
+                    <CampoContrasena etiqueta="Contraseña" autoComplete={vistaCuenta === 'crear' ? 'new-password' : 'current-password'} valor={claveCuenta} onCambio={setClaveCuenta} placeholder="Mínimo 6 caracteres" />
                     {errorCuenta && <p className="cuenta-error" role="alert">{errorCuenta}</p>}
                     <button className="cuenta-submit" type="submit" disabled={enviandoCuenta}>{enviandoCuenta ? 'Conectando…' : vistaCuenta === 'crear' ? 'Crear mi cuenta' : 'Entrar a Candy Car'}<span>→</span></button>
                   </form>

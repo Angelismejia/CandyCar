@@ -3031,6 +3031,12 @@ input[type='checkbox'] {
 .cuenta-submit:hover { transform: translateY(-2px); box-shadow: 0 11px 22px rgba(149,58,94,.27); }
 .cuenta-submit:disabled { opacity: .7; cursor: wait; }
 .cuenta-submit span { font-size: 1.3rem; }
+.campo-clave-caja { position: relative; display: flex; align-items: center; }
+.campo-clave-caja input { flex: 1; padding-right: 2.9rem; }
+.ojo-clave { position: absolute; right: .3rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #9a8d89; cursor: pointer; }
+.ojo-clave:hover { color: #4a303b; background: rgba(74, 48, 59, .08); }
+.ojo-clave:focus-visible { outline: 2px solid var(--piloto-acento, #c35578); outline-offset: 2px; }
+.ojo-clave svg { display: block; }
 .cuenta-error { margin: 0; padding: .65rem .75rem; border: 1px solid #f1c6c1; border-radius: 10px; background: #fff3f0; color: #a43c39; font-size: .75rem; line-height: 1.4; }
 .cuenta-seguridad { display: flex; align-items: center; gap: .55rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid #eee8e3; }
 .cuenta-seguridad > span { color: #779a7c; font-size: 1.1rem; }
