@@ -1,0 +1,241 @@
+rules_version = '2';
+
+// =============================================================================
+//  CANDY CAR — reglas de seguridad de Cloud Firestore
+// =============================================================================
+//
+//  Estas reglas se aplican en los servidores de Google, no en el navegador.
+//  Da igual que alguien abra la consola y llame a Firestore a mano: si la
+//  regla dice que no, no pasa. Por eso la seguridad de verdad vive aquí y no
+//  en el código del juego.
+//
+//  AQUÍ NO HAY CONTRASEÑAS. Las gestiona Firebase Authentication, que las
+//  guarda en su propia infraestructura. Firestore solo ve perfiles públicos,
+//  amistades, chats y progreso.
+//
+//  La regla por defecto es DENEGAR: todo lo que no esté permitido
+//  explícitamente más abajo está prohibido.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- ayudas
+
+    function identificado() {
+      return request.auth != null;
+    }
+
+    function soyYo(uid) {
+      return identificado() && request.auth.uid == uid;
+    }
+
+    function existeDoc(ruta) {
+      return exists(/databases/$(database)/documents/$(ruta));
+    }
+
+    function somosAmigos(a, b) {
+      return existeDoc(/perfiles/$(a)/amigos/$(b));
+    }
+
+    /** ¿Me mandó `otro` una solicitud de amistad a mí (`yo`)? */
+    function meMandoSolicitud(yo, otro) {
+      return existeDoc(/perfiles/$(yo)/solicitudes/$(otro));
+    }
+
+    function esTextoCorto(valor, maximo) {
+      return valor is string && valor.size() <= maximo;
+    }
+
+    // ------------------------------------------------- reserva de nombres
+    //
+    //  Un documento por nombre de usuario. Sirve para dos cosas: comprobar
+    //  si está libre antes de registrarse y traducir usuario -> correo al
+    //  entrar. Se puede leer sin estar identificado porque hace falta
+    //  justamente antes de tener cuenta.
+    //
+    //  Solo se crea, nunca se modifica ni se borra: un nombre, una vez
+    //  cogido, no se puede robar ni reasignar.
+
+    match /usuarios/{nombre} {
+      allow read: if true;
+      allow create: if soyYo(request.resource.data.uid)
+                    && nombre.size() >= 3 && nombre.size() <= 16
+                    && nombre.matches('^[a-z0-9_-]+$');
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------- perfiles
+
+    match /perfiles/{uid} {
+
+      /** Campos que puede tocar su dueño, y con qué forma. */
+      function perfilValido() {
+        let d = request.resource.data;
+        return esTextoCorto(d.nombre, 20)
+            && esTextoCorto(d.bio, 160)
+            && esTextoCorto(d.personaje, 24)
+            && esTextoCorto(d.usuario, 16)
+            && (d.avatar == null || (d.avatar is string && d.avatar.size() <= 60000));
+      }
+
+      /**
+       *  Las estadísticas solo pueden CRECER, y poco a poco.
+       *
+       *  No evita que alguien decidido escriba un script que sume de uno en
+       *  uno, pero sí impide lo fácil: abrir la consola y poner 9999
+       *  victorias de una vez. La solución completa sería que las escribiera
+       *  el servidor, y queda apuntada como mejora pendiente.
+       */
+      function estadisticasRazonables() {
+        let antes = resource.data.stats;
+        let ahora = request.resource.data.stats;
+        return ahora.carreras >= antes.carreras
+            && ahora.carreras <= antes.carreras + 1
+            && ahora.victorias >= antes.victorias
+            && ahora.victorias <= antes.victorias + 1
+            && ahora.podios >= antes.podios
+            && ahora.podios <= antes.podios + 1
+            && ahora.victorias <= ahora.carreras
+            && ahora.podios <= ahora.carreras
+            && ahora.monedas >= antes.monedas
+            && ahora.monedas <= antes.monedas + 999;
+      }
+
+      // Cualquiera con cuenta puede ver un perfil: es información pública
+      // del juego (nombre, piloto, victorias). No hay nada privado dentro.
+      allow read: if identificado();
+
+      allow create: if soyYo(uid) && perfilValido();
+
+      allow update: if soyYo(uid)
+                    && perfilValido()
+                    && request.resource.data.uid == resource.data.uid
+                    && request.resource.data.usuario == resource.data.usuario
+                    && (!('stats' in request.resource.data) || estadisticasRazonables());
+
+      // Un perfil no se borra desde el cliente: dejaría amistades y chats
+      // apuntando a alguien que ya no existe.
+      allow delete: if false;
+
+      // --------------------------------------------------------- seguir
+
+      // Mi lista de a quién sigo: solo la toco yo.
+      match /siguiendo/{otro} {
+        allow read: if identificado();
+        allow write: if soyYo(uid);
+      }
+
+      // Mis seguidores: los escribe quien me sigue, con su propio id.
+      // Seguir es unilateral y no hace daño, así que no pide permiso.
+      match /seguidores/{seguidor} {
+        allow read: if identificado();
+        allow create, delete: if soyYo(seguidor);
+        allow update: if false;
+      }
+
+      // -------------------------------------------------------- amistad
+
+      match /solicitudes/{de} {
+        // Solo el dueño del perfil ve quién le ha pedido amistad.
+        allow read: if soyYo(uid);
+        // Te mando una solicitud escribiendo un documento con MI id.
+        allow create: if soyYo(de) && de != uid;
+        // La borra el dueño (rechaza o acepta) o quien la mandó (se arrepiente).
+        allow delete: if soyYo(uid) || soyYo(de);
+        allow update: if false;
+      }
+
+      match /amigos/{otro} {
+        allow read: if identificado();
+
+        // Dos formas legítimas de aparecer en una lista de amigos:
+        //  1. Es mi propia lista y la estoy completando al aceptar.
+        //  2. Es la lista de otra persona y me meto yo, pero SOLO si esa
+        //     persona me había mandado una solicitud antes.
+        // Sin la segunda condición, cualquiera podría meterse en la lista de
+        // amigos de quien quisiera y ganarse el derecho a escribirle.
+        allow create: if soyYo(uid)
+                      || (soyYo(otro) && meMandoSolicitud(otro, uid));
+
+        // Cualquiera de los dos puede deshacer la amistad.
+        allow delete: if soyYo(uid) || soyYo(otro);
+        allow update: if false;
+      }
+
+      // ------------------------------------------------ progreso privado
+
+      match /carreras/{carrera} {
+        allow read: if identificado();
+        allow create: if soyYo(uid);
+        allow update, delete: if false; // el historial no se reescribe
+      }
+
+      match /logros/{logro} {
+        allow read: if identificado();
+        allow create: if soyYo(uid);
+        allow update, delete: if false;
+      }
+
+      match /desbloqueos/{cosa} {
+        allow read: if soyYo(uid);
+        allow create, update: if soyYo(uid);
+        allow delete: if false;
+      }
+    }
+
+    // ----------------------------------------------------------------- chat
+
+    match /chats/{chat} {
+
+      function soyMiembro() {
+        return identificado() && request.auth.uid in resource.data.miembros;
+      }
+
+      function voyAserMiembro() {
+        return identificado() && request.auth.uid in request.resource.data.miembros;
+      }
+
+      allow read: if soyMiembro();
+      allow create: if voyAserMiembro() && request.resource.data.miembros.size() == 2;
+      allow update: if soyMiembro() && request.resource.data.miembros == resource.data.miembros;
+      allow delete: if false;
+
+      match /mensajes/{mensaje} {
+
+        function miembrosDelChat() {
+          return get(/databases/$(database)/documents/chats/$(chat)).data.miembros;
+        }
+
+        allow read: if identificado() && request.auth.uid in miembrosDelChat();
+
+        // Escribir exige tres cosas a la vez:
+        //  1. ser miembro de la conversación,
+        //  2. firmar el mensaje con tu propio id (nadie escribe por otro),
+        //  3. ser amigo del otro.
+        // Lo tercero es lo que impide que un desconocido te escriba, y está
+        // aquí y no en la interfaz precisamente para que no se pueda saltar.
+        allow create: if identificado()
+                      && request.auth.uid in miembrosDelChat()
+                      && request.resource.data.autor == request.auth.uid
+                      && esTextoCorto(request.resource.data.texto, 400)
+                      && request.resource.data.texto.size() > 0
+                      && somosAmigos(
+                           request.auth.uid,
+                           miembrosDelChat()[0] == request.auth.uid
+                             ? miembrosDelChat()[1]
+                             : miembrosDelChat()[0]
+                         );
+
+        // Un mensaje enviado no se edita ni se borra: si se pudiera, se
+        // podría reescribir una conversación entera a posteriori.
+        allow update, delete: if false;
+      }
+    }
+
+    // ------------------------------------------------------ todo lo demás
+    match /{documento=**} {
+      allow read, write: if false;
+    }
+  }
+}

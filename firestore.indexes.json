@@ -1,0 +1,15 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "carreras",
+      "queryScope": "COLLECTION",
+      "fields": [{ "fieldPath": "fecha", "order": "DESCENDING" }]
+    },
+    {
+      "collectionGroup": "mensajes",
+      "queryScope": "COLLECTION",
+      "fields": [{ "fieldPath": "enviado", "order": "DESCENDING" }]
+    }
+  ],
+  "fieldOverrides": []
+}
