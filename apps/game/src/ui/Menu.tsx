@@ -12,7 +12,7 @@ import { formatTime, loadProgression, type Settings } from '../util.js';
 import { CabeceraPantalla } from './Submenus.js';
 import { ErrorAvatar, procesarAvatar } from './avatar.js';
 import { retratoDe } from './retratos.js';
-import { accountClient } from '../net/cuentaCliente.js';
+import { accountClient } from '../firebase/cuentaSocial.js';
 
 function IconoOjo(): JSX.Element {
   return (

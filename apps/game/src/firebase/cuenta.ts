@@ -58,6 +58,14 @@ export interface PerfilNube {
    * mucho más barato que traerse todos los perfiles para filtrarlos aquí.
    */
   usuarioMinus: string;
+  /**
+   * El nombre visible, también en minúsculas, para poder buscarlo sin
+   * distinguir mayúsculas. Es opcional porque los perfiles creados antes de
+   * añadirlo no lo tienen.
+   */
+  nombreMinus?: string;
+  /** Última vez que se vio conectado, en milisegundos. */
+  ultimaActividad?: number;
 }
 
 export interface Resultado<T = void> {
@@ -138,16 +146,19 @@ export async function registrar(datos: {
     );
     const uid = credencial.user.uid;
 
+    const nombre = (datos.nombre || usuario).slice(0, LIMITES.nombreMax);
     const perfil: PerfilNube = {
       uid,
       usuario,
-      nombre: (datos.nombre || usuario).slice(0, LIMITES.nombreMax),
+      nombre,
       avatar: null,
       personaje: datos.personaje || 'candy',
       bio: '',
       creado: Date.now(),
       stats: { carreras: 0, victorias: 0, podios: 0, mejorVueltaMs: null, monedas: 0 },
       usuarioMinus: clave,
+      nombreMinus: nombre.toLowerCase(),
+      ultimaActividad: Date.now(),
     };
 
     // Reserva del nombre y perfil en una sola transacción: si el nombre se lo
@@ -286,7 +297,9 @@ export async function editarPerfil(
 
   const limpio: Record<string, unknown> = {};
   if (typeof cambios.nombre === 'string') {
-    limpio.nombre = cambios.nombre.trim().slice(0, LIMITES.nombreMax);
+    const nombre = cambios.nombre.trim().slice(0, LIMITES.nombreMax);
+    limpio.nombre = nombre;
+    limpio.nombreMinus = nombre.toLowerCase();
   }
   if (typeof cambios.bio === 'string') limpio.bio = cambios.bio.trim().slice(0, LIMITES.bioMax);
   if (typeof cambios.personaje === 'string') limpio.personaje = cambios.personaje.slice(0, 24);
@@ -319,16 +332,19 @@ export async function asegurarPerfil(user: User, personaje = 'candy'): Promise<P
     0,
     LIMITES.usuarioMax,
   );
+  const nombre = user.displayName || usuario;
   const perfil: PerfilNube = {
     uid: user.uid,
     usuario,
-    nombre: user.displayName || usuario,
+    nombre,
     avatar: null,
     personaje,
     bio: '',
     creado: Date.now(),
     stats: { carreras: 0, victorias: 0, podios: 0, mejorVueltaMs: null, monedas: 0 },
     usuarioMinus: usuario.toLowerCase(),
+    nombreMinus: nombre.toLowerCase(),
+    ultimaActividad: Date.now(),
   };
   await setDoc(doc(base, 'perfiles', user.uid), { ...perfil, actualizado: serverTimestamp() });
   return perfil;

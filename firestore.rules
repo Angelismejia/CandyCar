@@ -163,6 +163,16 @@ service cloud.firestore {
         allow update: if false;
       }
 
+      // Solicitudes que yo he mandado. Viven en mi propio perfil para poder
+      // pintar «Solicitud enviada» sin leer los datos privados de otro perfil.
+      match /enviadas/{para} {
+        allow read: if soyYo(uid);
+        allow create: if soyYo(uid);
+        // También puede borrarla quien la recibe, al aceptar o rechazar.
+        allow delete: if soyYo(uid) || soyYo(para);
+        allow update: if false;
+      }
+
       // ------------------------------------------------ progreso privado
 
       match /carreras/{carrera} {
