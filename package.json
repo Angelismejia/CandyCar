@@ -22,7 +22,10 @@
     "test:watch": "vitest",
     "dev:all": "concurrently -n servidor,juego,mando -c magenta,cyan,yellow \"npm:dev:server\" \"npm:dev:game\" \"npm:dev:controller\"",
     "build:clientes": "npm run build -w @candy-car/game && npm run build -w @candy-car/controller",
-    "movil": "npm run build:clientes && node scripts/movil.mjs"
+    "movil": "npm run build:clientes && node scripts/movil.mjs",
+    "build:hosting": "node scripts/empaquetar-hosting.mjs",
+    "deploy:hosting": "npm run build:clientes && npm run build:hosting && firebase deploy --only hosting",
+    "deploy:reglas": "firebase deploy --only firestore:rules,firestore:indexes"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

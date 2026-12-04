@@ -1,0 +1,42 @@
+# ============================================================================
+#  Render — servidor de carreras de CANDY CAR
+#
+#  Aquí vive SOLO el servidor de Socket.IO: multijugador, emparejamiento del
+#  volante del móvil y las salas. El juego en sí (lo que se ve) va en Firebase
+#  Hosting, que es gratis, carga al instante y trae certificado de verdad.
+#
+#  Por qué separarlo: el plan gratuito de Render duerme el servicio tras 15
+#  minutos sin visitas y tarda cerca de un minuto en despertar. Si el juego
+#  estuviera aquí, quien abriera el enlace vería un minuto de pantalla en
+#  blanco y se iría. Separado, el juego abre siempre al instante y esa espera
+#  solo aparece al entrar en multijugador, donde se puede avisar.
+# ============================================================================
+
+services:
+  - type: web
+    name: candy-car-servidor
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci
+    startCommand: npx tsx apps/server/src/index.ts
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Render instala también las dependencias de desarrollo con esto, y
+      # hace falta: el servidor se ejecuta con tsx.
+      - key: NPM_CONFIG_PRODUCTION
+        value: "false"
+      - key: NODE_ENV
+        value: production
+      # URL pública del juego. Es la que se mete en el código QR del volante,
+      # así que NO puede ser localhost: para el teléfono, localhost es el
+      # propio teléfono.
+      - key: PUBLIC_BASE_URL
+        value: https://candy-car-39eec.web.app
+      # Desde dónde se acepta la conexión. Sin esto, el navegador bloquea el
+      # WebSocket por venir de otro origen.
+      - key: ALLOWED_ORIGINS
+        value: https://candy-car-39eec.web.app,https://candy-car-39eec.firebaseapp.com

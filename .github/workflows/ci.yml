@@ -1,0 +1,133 @@
+# =============================================================================
+#  CANDY CAR — comprobar y desplegar
+#
+#  Qué hace, en una frase: cada vez que subes código, un robot de GitHub lo
+#  revisa y, solo si todo pasa, lo publica.
+#
+#  El orden importa. Primero se comprueba, después se despliega, y el despliegue
+#  depende de la comprobación. Si un test falla, no se publica nada: es
+#  preferible quedarse con la versión anterior funcionando que publicar una
+#  rota en segundos.
+#
+#  Render no aparece aquí porque se actualiza solo: tiene `autoDeploy` en
+#  render.yaml y se entera del push por su cuenta.
+# =============================================================================
+
+name: Comprobar y desplegar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Permite lanzarlo a mano desde la pestaña Actions.
+  workflow_dispatch:
+
+# Si subes dos veces seguidas, cancela la primera: no tiene sentido
+# desplegar una versión que ya ha quedado vieja.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  comprobar:
+    name: Tipos, tests y compilación
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      # `npm ci` y no `npm install`: instala exactamente lo que dice
+      # package-lock.json. Así el robot prueba las mismas versiones que tú
+      # tienes en tu equipo, no las que hubiera ese día.
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Comprobar tipos
+        run: |
+          npx tsc --noEmit -p apps/game/tsconfig.json
+          npx tsc --noEmit -p apps/controller/tsconfig.json
+          npx tsc --noEmit -p apps/server/tsconfig.json
+
+      - name: Pasar los tests
+        run: npm test
+
+      - name: Compilar los clientes
+        run: npm run build:clientes
+
+      - name: Preparar la carpeta de publicación
+        run: npm run build:hosting
+
+      # Se guarda lo compilado para que el trabajo de despliegue no tenga que
+      # volver a compilarlo. Además garantiza que se publica exactamente lo
+      # que acaba de pasar los tests.
+      - name: Guardar lo compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: juego-compilado
+          path: dist-hosting
+          retention-days: 3
+
+  # ---------------------------------------------------------------------------
+  desplegar:
+    name: Publicar en Firebase Hosting
+    runs-on: ubuntu-latest
+    needs: comprobar
+    # Solo al subir a main. En una pull request se comprueba, pero no se
+    # publica: lo contrario permitiría publicar desde cualquier rama.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Recuperar lo compilado
+        uses: actions/download-artifact@v4
+        with:
+          name: juego-compilado
+          path: dist-hosting
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Instalar las herramientas de Firebase
+        run: npm install -g firebase-tools@13
+
+      # La clave de servicio es LO ÚNICO secreto de todo esto. Se guarda en
+      # GitHub (Settings -> Secrets and variables -> Actions) con el nombre
+      # FIREBASE_SERVICE_ACCOUNT y nunca aparece en el código ni en los logs.
+      - name: Preparar las credenciales
+        env:
+          CLAVE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$CLAVE" ]; then
+            echo "Falta el secreto FIREBASE_SERVICE_ACCOUNT."
+            echo "Créalo en Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          echo "$CLAVE" > "$RUNNER_TEMP/clave.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/clave.json" >> "$GITHUB_ENV"
+
+      - name: Publicar el juego
+        run: firebase deploy --only hosting --project candy-car-39eec --non-interactive
+
+      # Las reglas van en el mismo despliegue a propósito: si se publicara el
+      # juego sin ellas, habría un rato con la base de datos sin proteger.
+      - name: Publicar las reglas de seguridad
+        run: >
+          firebase deploy --only firestore:rules,firestore:indexes
+          --project candy-car-39eec --non-interactive
+
+      - name: Borrar las credenciales
+        if: always()
+        run: rm -f "$RUNNER_TEMP/clave.json"
