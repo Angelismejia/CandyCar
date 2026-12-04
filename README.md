@@ -11,18 +11,28 @@ y tu teléfono como volante inalámbrico.
 ![TypeScript](https://img.shields.io/badge/TypeScript-estricto-3178c6)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-blue)
 
+### [▶ JUGAR AHORA](https://candy-car-39eec.web.app)
+
+**https://candy-car-39eec.web.app**
+
+Funciona en el navegador, sin instalar nada. También en el móvil.
+
 </div>
 
 ---
 
 ## Jugar
 
+Lo más rápido es abrir **[candy-car-39eec.web.app](https://candy-car-39eec.web.app)**.
+
+Para desarrollar en tu equipo:
+
 ```bash
 npm install
 npm run dev
 ```
 
-Abre **http://localhost:5273** y ya puedes correr.
+Y abres **http://localhost:5273**.
 
 ### Jugar con el móvil de volante
 
@@ -96,7 +106,7 @@ corrige cuando llega la respuesta del servidor.
 
 | Pieza | Dónde | Por qué ahí |
 |---|---|---|
-| El juego y el volante | **Firebase Hosting** | Abre al instante y con certificado de verdad, que es lo que hace que los sensores del móvil funcionen sin avisos |
+| El juego y el volante | **[Firebase Hosting](https://candy-car-39eec.web.app)** | Abre al instante y con certificado de verdad, que es lo que hace que los sensores del móvil funcionen sin avisos |
 | El servidor de carreras | **Render** (`candycar.onrender.com`) | Socket.IO necesita un proceso vivo |
 | Cuentas, amigos, progreso | **Firebase** (Auth + Firestore) | Render gratis no guarda archivos entre despliegues |
 

@@ -2994,25 +2994,35 @@ input[type='checkbox'] {
   .cuenta-shell { grid-template-columns: 1fr; min-height: 0; border-radius: 21px; }
   .cuenta-showcase { display: grid; grid-template-columns: minmax(0,1fr) 145px; grid-template-rows: auto 1fr auto; min-height: 290px; padding: 1.2rem; }
   .cuenta-marca { grid-column: 1 / -1; }
-  .cuenta-showcase-art { grid-column: 2; grid-row: 2 / 4; height: 190px; margin: 0; }
+  .cuenta-showcase-art { grid-column: 2; grid-row: 2 / 4; height: 190px; min-width: 0; margin: 0; }
   .cuenta-showcase-copy { grid-column: 1; grid-row: 2; align-self: end; margin: 0; }
   .cuenta-showcase-copy h2 { font-size: 1.65rem; }
   .cuenta-showcase-copy p { max-width: 260px; font-size: .72rem; }
   .cuenta-showcase-copy > span { font-size: .52rem; }
-  .cuenta-piloto-chip { bottom: .05rem; font-size: .48rem; }
-  .cuenta-orbita.orbita-uno { width: 145px; }
-  .cuenta-orbita.orbita-dos { width: 165px; }
+  .cuenta-piloto-chip { bottom: .05rem; max-width: 100%; padding: .34rem .5rem; font-size: .46rem; }
+  /* Los anillos se median en pixeles fijos. En la columna de 145 px el mayor
+     media 165 px: sobresalia 10 px por cada lado y se montaba encima del
+     texto de la izquierda. En porcentaje no pueden pasarse del retrato,
+     tenga este el ancho que tenga. */
+  .cuenta-orbita.orbita-uno { width: 88%; height: 46px; }
+  .cuenta-orbita.orbita-dos { width: 100%; height: 58px; }
   .cuenta-beneficios { grid-column: 1; gap: .35rem; margin-top: .8rem; }
   .cuenta-beneficios span { padding: .35rem .48rem; }
   .cuenta-beneficios small { font-size: .55rem; }
   .cuenta-access { padding: 1.35rem; }
 }
-@media (max-width: 390px) {
+@media (max-width: 430px) {
   .cuenta-showcase { grid-template-columns: minmax(0,1fr) 112px; min-height: 270px; padding: 1rem; }
   .cuenta-showcase-art { height: 165px; }
   .cuenta-showcase-copy h2 { font-size: 1.4rem; }
   .cuenta-showcase-copy p { font-size: .66rem; }
   .cuenta-access { padding: 1rem; }
+  .cuenta-orbita.orbita-uno { width: 84%; height: 34px; }
+  .cuenta-orbita.orbita-dos { width: 96%; height: 44px; }
+  /* La etiqueta no cabe legible en 112 px, y con `nowrap` no se encogia: se
+     salia por los lados sobre el texto. Se quita porque es una etiqueta
+     puesta sobre un dibujo que ya se esta viendo. */
+  .cuenta-piloto-chip { display: none; }
 }
 
 /* --- Ranura de objeto en el HUD --- */
@@ -3260,4 +3270,68 @@ input[type='checkbox'] {
   font-size: 0.6rem;
   font-weight: 800;
   color: var(--texto-suave);
+}
+
+/* ---------------------------------------------------------------------------
+   Botón de pausa de la carrera
+
+   Antes solo se podía pausar con Escape, y en un móvil no hay tecla Escape.
+   El tamaño no es decorativo: 52 px es el mínimo que se acierta con el pulgar
+   sin mirar, y en una carrera nadie mira dónde pone el dedo.
+
+   Va arriba a la derecha porque la izquierda la ocupan la posición y las
+   vueltas, y abajo están los controles táctiles.
+--------------------------------------------------------------------------- */
+.boton-pausa {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 30;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 50%;
+  background: rgba(60, 32, 24, 0.52);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  /* Sin esto, iOS hace zoom al tocar dos veces rápido y pausar dos veces
+     seguidas deja el juego con la pantalla ampliada. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.boton-pausa svg {
+  width: 24px;
+  height: 24px;
+  fill: #fff;
+}
+
+.boton-pausa:hover {
+  background: rgba(60, 32, 24, 0.72);
+}
+
+.boton-pausa:active {
+  transform: scale(0.92);
+}
+
+.boton-pausa:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}
+
+/* En pantallas muy estrechas se reduce, pero nunca por debajo de 44 px, que
+   es el mínimo que las guías de accesibilidad dan por alcanzable con el dedo. */
+@media (max-width: 380px) {
+  .boton-pausa {
+    width: 44px;
+    height: 44px;
+  }
+  .boton-pausa svg {
+    width: 20px;
+    height: 20px;
+  }
 }

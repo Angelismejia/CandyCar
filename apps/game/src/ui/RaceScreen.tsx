@@ -196,6 +196,38 @@ export function RaceScreen({
         <Hud snapshot={snapshot} minimapPath={minimapPath} showFps={showFps} />
       )}
 
+      {/*
+        Boton de pausa.
+
+        Hasta ahora solo se podia pausar con Escape, y en un movil no hay
+        tecla Escape: entrar en una carrera desde el telefono era entrar sin
+        salida. Se dibuja siempre, tambien en el PC, porque un boton visible
+        no estorba y adivinar un atajo si.
+
+        `type="button"` importa: sin eso, dentro de un formulario, el navegador
+        lo trata como enviar.
+      */}
+      {!finish && (
+        <button
+          type="button"
+          className="boton-pausa"
+          onClick={togglePause}
+          aria-label={paused ? 'Reanudar la carrera' : 'Pausar la carrera'}
+          title={paused ? 'Reanudar (Esc)' : 'Pausar (Esc)'}
+        >
+          {paused ? (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 5l12 7-12 7z" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="6" y="5" width="4" height="14" rx="1.2" />
+              <rect x="14" y="5" width="4" height="14" rx="1.2" />
+            </svg>
+          )}
+        </button>
+      )}
+
       {mandoTelefono && !finish && (
         <div className="indicador-mando">📱 {mandoTelefono} al volante</div>
       )}

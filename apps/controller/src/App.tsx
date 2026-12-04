@@ -114,11 +114,15 @@ const TEXTOS_SENSOR: Record<EstadoSensores, { titulo: string; detalle: string }>
     titulo: 'Sensores disponibles',
     detalle: 'Pulsa «Activar volante» para usar el movimiento del teléfono.',
   },
+  comprobando: {
+    titulo: 'Comprobando el sensor…',
+    detalle: 'Mueve un poco el teléfono.',
+  },
   activo: { titulo: 'Volante por movimiento activo', detalle: 'Gira el teléfono para conducir.' },
   denegado: {
-    titulo: 'Permiso denegado',
+    titulo: 'Sin permiso para el movimiento',
     detalle:
-      'Has rechazado el acceso al movimiento. Puedes conducir con el volante táctil, o recargar la página para volver a pedirlo.',
+      'Si lo rechazaste sin querer, vuelve a pulsar el botón. En iPhone, si no te pregunta nada, entra en Ajustes › Safari y enciende «Movimiento y orientación».',
   },
   'no-soportado': {
     titulo: 'Este dispositivo no tiene sensores',
@@ -130,8 +134,9 @@ const TEXTOS_SENSOR: Record<EstadoSensores, { titulo: string; detalle: string }>
       'Los navegadores solo dan los sensores de movimiento en páginas https. Puedes conducir con el volante táctil. Para el volante por movimiento, el PC tiene que servir el juego por https (mira docs/DEPLOYMENT.md).',
   },
   'sin-datos': {
-    titulo: 'Los sensores no responden',
-    detalle: 'No llegan datos de movimiento. Se usará el volante táctil.',
+    titulo: 'El sensor no manda datos',
+    detalle:
+      'En iPhone esto casi siempre es Ajustes › Safari › «Movimiento y orientación», que está apagado. Enciéndelo, recarga y vuelve a intentarlo. Mientras, tienes el volante táctil.',
   },
 };
 
@@ -146,7 +151,18 @@ function PantallaEmparejar({ c }: { c: Ctrl }): JSX.Element {
   });
 
   const info = TEXTOS_SENSOR[c.sensores];
-  const puedeActivar = c.sensores === 'pendiente' || c.sensores === 'desconocido';
+  // Se puede reintentar siempre que el fallo pueda deberse a un ajuste del
+  // telefono. Antes el boton desaparecia al primer fallo y la unica salida era
+  // recargar la pagina, que es justo lo que nadie adivina que hay que hacer.
+  const puedeActivar =
+    c.sensores === 'pendiente' ||
+    c.sensores === 'desconocido' ||
+    c.sensores === 'denegado' ||
+    c.sensores === 'sin-datos';
+  const etiquetaActivar =
+    c.sensores === 'denegado' || c.sensores === 'sin-datos'
+      ? 'Reintentar el volante por movimiento'
+      : 'Activar volante por movimiento';
 
   const conectar = (): void => {
     const limpio = codigo.replace(/\D/g, '').slice(0, 6);
@@ -201,7 +217,7 @@ function PantallaEmparejar({ c }: { c: Ctrl }): JSX.Element {
 
         {puedeActivar && (
           <button className="boton-sensor" onClick={() => void c.activarSensores()}>
-            Activar volante por movimiento
+            {etiquetaActivar}
           </button>
         )}
 

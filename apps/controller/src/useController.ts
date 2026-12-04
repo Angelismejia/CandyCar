@@ -36,6 +36,8 @@ export type EstadoSensores =
   | 'sin-https'
   | 'pendiente'
   | 'denegado'
+  /** Permiso concedido; esperando la primera lectura real del sensor. */
+  | 'comprobando'
   | 'activo'
   | 'sin-datos';
 
@@ -149,7 +151,7 @@ export function useController() {
 
   // --- Lectura de sensores ------------------------------------------------
   useEffect(() => {
-    if (sensores !== 'activo') return;
+    if (sensores !== 'activo' && sensores !== 'comprobando') return;
 
     const alOrientar = (e: DeviceOrientationEvent): void => {
       if (e.alpha === null && e.beta === null && e.gamma === null) {
@@ -168,10 +170,28 @@ export function useController() {
         anguloPantalla,
       );
       ultimaLecturaRef.current = performance.now();
+      // Primera lectura buena: ya se puede confirmar que el volante funciona.
+      if (sensoresRef.current === 'comprobando') setSensores('activo');
     };
 
     window.addEventListener('deviceorientation', alOrientar, true);
-    return () => window.removeEventListener('deviceorientation', alOrientar, true);
+
+    // Si tras conceder el permiso no llega ninguna lectura, el problema no es
+    // el permiso. Se espera 4 s —y no uno, como antes— porque algunos moviles
+    // no emiten nada mientras estan completamente quietos, y marcar «sin
+    // sensores» a un telefono que si los tiene manda al jugador a buscar un
+    // problema que no existe.
+    let aviso: number | undefined;
+    if (sensores === 'comprobando') {
+      aviso = window.setTimeout(() => {
+        if (sensoresRef.current === 'comprobando') setSensores('sin-datos');
+      }, 4000);
+    }
+
+    return () => {
+      window.removeEventListener('deviceorientation', alOrientar, true);
+      if (aviso !== undefined) window.clearTimeout(aviso);
+    };
   }, [sensores]);
 
   // --- Conexion -----------------------------------------------------------
@@ -344,6 +364,12 @@ export function useController() {
   }, [fase]);
 
   // --- Activar sensores (debe venir de un gesto del usuario) ---------------
+  //
+  // Dar el permiso y recibir datos son dos cosas distintas, y en iPhone se
+  // separan a menudo: Safari concede el permiso y despues no manda ni un
+  // evento, porque «Movimiento y orientacion» esta apagado en los ajustes del
+  // sistema. Por eso, conceder el permiso no se da por bueno: se espera a que
+  // llegue una lectura de verdad antes de decir que el volante funciona.
   const activarSensores = useCallback(async (): Promise<void> => {
     if (!('DeviceOrientationEvent' in window)) {
       setSensores('no-soportado');
@@ -355,26 +381,28 @@ export function useController() {
     }
 
     const DOE = DeviceOrientationEvent as ConPermiso;
+
     // iOS 13+ exige pedir permiso explicitamente, y solo acepta la peticion si
     // viene de un gesto real del usuario (por eso esto cuelga de un boton).
+    // Importante: no puede haber ningun `await` ANTES de esta llamada, porque
+    // iOS considera que el gesto ya ha terminado y la rechaza sin preguntar.
     if (typeof DOE.requestPermission === 'function') {
+      let respuesta: 'granted' | 'denied';
       try {
-        const respuesta = await DOE.requestPermission();
-        setSensores(respuesta === 'granted' ? 'activo' : 'denegado');
-        return;
+        respuesta = await DOE.requestPermission();
       } catch {
+        setSensores('denegado');
+        return;
+      }
+      if (respuesta !== 'granted') {
         setSensores('denegado');
         return;
       }
     }
 
-    // Android y resto: no hay permiso que pedir, pero hay que comprobar que
-    // de verdad llegan datos. Si en 1,2 s no llega ninguno, no hay sensores.
-    setSensores('activo');
-    const marca = ultimaLecturaRef.current;
-    window.setTimeout(() => {
-      if (ultimaLecturaRef.current === marca) setSensores('sin-datos');
-    }, 1200);
+    // A partir de aqui el permiso esta dado (o no hacia falta). Ahora toca
+    // comprobar que de verdad llegan datos.
+    setSensores('comprobando');
   }, []);
 
   const calibrar = useCallback(() => {
