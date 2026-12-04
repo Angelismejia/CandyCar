@@ -10,6 +10,32 @@ import { NEUTRAL_INPUT, clamp, type InputState } from '@candy-car/shared';
 
 export type GameAction = 'camara' | 'pausa' | 'reiniciar';
 
+/** Lo que pueden pulsar los botones en pantalla del movil. */
+export interface TouchInput {
+  acelerar: boolean;
+  frenar: boolean;
+  izquierda: boolean;
+  derecha: boolean;
+  derrape: boolean;
+  objeto: boolean;
+  nitro: boolean;
+  rescate: boolean;
+  /** Volante continuo: -1 todo a la izquierda, 1 todo a la derecha, 0 recto. */
+  volante: number;
+}
+
+export const TOUCH_NEUTRO: TouchInput = {
+  acelerar: false,
+  frenar: false,
+  izquierda: false,
+  derecha: false,
+  derrape: false,
+  objeto: false,
+  nitro: false,
+  rescate: false,
+  volante: 0,
+};
+
 export interface KeyBindings {
   acelerar: string[];
   frenar: string[];
@@ -47,6 +73,17 @@ export class InputManager {
   /** Mando virtual externo (telefono). Si existe, manda sobre el teclado. */
   private externalInput: InputState | null = null;
   private externalStamp = 0;
+  /**
+   * Controles tactiles en pantalla, para jugar en el propio movil.
+   *
+   * No usan la via de `externalInput` a proposito. Esa tiene una caducidad de
+   * 600 ms porque el telefono manda por red y conviene soltar el acelerador
+   * si se corta; estos botones estan en la misma pantalla y no se pueden
+   * «cortar», asi que caducarlos obligaria a repetir el estado sin parar para
+   * nada. Se mezclan con el teclado como si fueran otra tecla mas, lo que
+   * ademas permite probarlos en el PC con el raton sin desconectar nada.
+   */
+  private touch: TouchInput = { ...TOUCH_NEUTRO };
 
   constructor(bindings: KeyBindings = DEFAULT_BINDINGS) {
     this.bindings = bindings;
@@ -108,6 +145,11 @@ export class InputManager {
   }
 
   /** Entrada que llega del telefono. Sustituye al teclado mientras este fresca. */
+  /** Estado de los botones en pantalla. `null` los apaga. */
+  setTouch(touch: TouchInput | null): void {
+    this.touch = touch ? { ...touch } : { ...TOUCH_NEUTRO };
+  }
+
   setExternalInput(input: InputState | null): void {
     this.externalInput = input;
     this.externalStamp = performance.now();
@@ -158,24 +200,37 @@ export class InputManager {
     const pad = this.readGamepad();
 
     // 3. Teclado.
-    const left = this.anyPressed(this.bindings.izquierda);
-    const right = this.anyPressed(this.bindings.derecha);
+    const t = this.touch;
+    const left = this.anyPressed(this.bindings.izquierda) || t.izquierda;
+    const right = this.anyPressed(this.bindings.derecha) || t.derecha;
     const targetSteer = (right ? 1 : 0) - (left ? 1 : 0);
     // Suavizamos el volante del teclado: sin esto el kart da bandazos.
     const steerSpeed = targetSteer === 0 ? 9 : 6;
     this.smoothedSteer += (targetSteer - this.smoothedSteer) * clamp(steerSpeed * dt, 0, 1);
     if (Math.abs(this.smoothedSteer) < 0.002) this.smoothedSteer = 0;
 
-    s.steer = clamp(pad?.steer ? pad.steer : this.smoothedSteer, -1, 1);
+    // El volante tactil continuo (deslizar el dedo) manda sobre los botones,
+    // porque quien desliza quiere dosificar el giro, no ir a tope.
+    const direccionTactil = t.volante !== 0 ? t.volante : null;
+    s.steer = clamp(
+      pad?.steer ? pad.steer : (direccionTactil ?? this.smoothedSteer),
+      -1,
+      1,
+    );
     s.throttle = Math.max(
       pad?.throttle ?? 0,
       this.anyPressed(this.bindings.acelerar) ? 1 : 0,
+      t.acelerar ? 1 : 0,
     );
-    s.brake = Math.max(pad?.brake ?? 0, this.anyPressed(this.bindings.frenar) ? 1 : 0);
-    s.drift = (pad?.drift ?? false) || this.anyPressed(this.bindings.derrape);
-    s.item = (pad?.item ?? false) || this.anyPressed(this.bindings.objeto);
-    s.nitro = (pad?.nitro ?? false) || this.anyPressed(this.bindings.nitro);
-    s.respawn = this.anyPressed(this.bindings.rescate);
+    s.brake = Math.max(
+      pad?.brake ?? 0,
+      this.anyPressed(this.bindings.frenar) ? 1 : 0,
+      t.frenar ? 1 : 0,
+    );
+    s.drift = (pad?.drift ?? false) || this.anyPressed(this.bindings.derrape) || t.derrape;
+    s.item = (pad?.item ?? false) || this.anyPressed(this.bindings.objeto) || t.objeto;
+    s.nitro = (pad?.nitro ?? false) || this.anyPressed(this.bindings.nitro) || t.nitro;
+    s.respawn = this.anyPressed(this.bindings.rescate) || t.rescate;
 
     return s;
   }

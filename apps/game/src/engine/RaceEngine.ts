@@ -31,7 +31,7 @@ import { ParticleSystem, SpeedLines } from '../three/effects.js';
 import { PickupsVisual } from '../three/pickupsMesh.js';
 import { ObstaclesVisual } from '../three/obstaclesMesh.js';
 import { ChaseCamera, type CameraMode } from '../three/camera.js';
-import { InputManager } from '../input/localInput.js';
+import { InputManager, type TouchInput } from '../input/localInput.js';
 import type { CarreraOnline, CorredorOnline } from '../net/carreraOnline.js';
 
 export interface MinimapPoint {
@@ -318,6 +318,11 @@ export class RaceEngine {
    * `InputState` y ya. Por eso el mismo motor sirve para teclado, mando de
    * consola, telefono y, en el Hito 3, para las entradas que llegan por red.
    */
+  /** Botones en pantalla para jugar en el propio movil. */
+  setTouch(touch: TouchInput | null): void {
+    this.input.setTouch(touch);
+  }
+
   setExternalInput(input: InputState | null): void {
     this.input.setExternalInput(input);
   }

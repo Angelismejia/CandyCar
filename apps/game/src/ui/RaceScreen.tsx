@@ -15,6 +15,8 @@ import { phoneLink } from '../net/phoneLink.js';
 import { salaCliente } from '../net/salaCliente.js';
 import type { CarreraOnline } from '../net/carreraOnline.js';
 import { formatTime, recordRace } from '../util.js';
+import { ControlesTactiles, tieneTactil } from './ControlesTactiles.js';
+import type { TouchInput } from '../input/localInput.js';
 
 export interface RaceScreenProps {
   options: RaceEngineOptions;
@@ -51,6 +53,12 @@ export function RaceScreen({
   const [minimapPath, setMinimapPath] = useState<RaceEngine['minimapPath']>([]);
   /** Nombre del jugador que lleva el volante del telefono, si hay alguno. */
   const [mandoTelefono, setMandoTelefono] = useState<string | null>(null);
+  const [dispositivoTactil] = useState(tieneTactil);
+
+  const cambiarControlTactil = useCallback(
+    (touch: TouchInput) => engineRef.current?.setTouch(touch),
+    [],
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -194,6 +202,10 @@ export function RaceScreen({
 
       {snapshot && !finish && (
         <Hud snapshot={snapshot} minimapPath={minimapPath} showFps={showFps} />
+      )}
+
+      {dispositivoTactil && snapshot && !paused && !finish && !mandoTelefono && (
+        <ControlesTactiles onCambio={cambiarControlTactil} />
       )}
 
       {/*
