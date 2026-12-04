@@ -373,26 +373,23 @@ export function App(): JSX.Element {
             ghost: timeTrial ? loadLapGhost(settings.trackId) : null,
           }}
           onExit={backToMenu}
-          onRestart={() => {
-            if (enCampeonato && serie) {
-              if (serie.round + 1 < serie.tracks.length) {
-                setCampeonato((prev) => prev ? { ...prev, round: prev.round + 1 } : prev);
-                setRaceKey((k) => k + 1);
-              } else {
-                const yo = settings.playerName || 'Jugador';
-                const ganador = Object.entries(serie.points).sort((a, b) => b[1] - a[1])[0]?.[0];
-                if (ganador === yo) {
-                  const progreso = loadProgression();
-                  saveProgression({ ...progreso, trophies: progreso.trophies + 1 });
-                }
-                setCampeonato(null);
-                setScreen('menu');
-              }
-            } else if (training || timeTrial) {
+          onRestart={() => setRaceKey((k) => k + 1)}
+          onAdvance={enCampeonato ? () => {
+            if (!serie) return;
+            if (serie.round + 1 < serie.tracks.length) {
+              setCampeonato((prev) => prev ? { ...prev, round: prev.round + 1 } : prev);
               setRaceKey((k) => k + 1);
-              setScreen(training ? 'entrenamiento' : 'contrarreloj');
-            } else startRace(free);
-          }}
+            } else {
+              const yo = settings.playerName || 'Jugador';
+              const ganador = Object.entries(serie.points).sort((a, b) => b[1] - a[1])[0]?.[0];
+              if (ganador === yo) {
+                const progreso = loadProgression();
+                saveProgression({ ...progreso, trophies: progreso.trophies + 1 });
+              }
+              setCampeonato(null);
+              setScreen('menu');
+            }
+          } : undefined}
         />
       );
     }

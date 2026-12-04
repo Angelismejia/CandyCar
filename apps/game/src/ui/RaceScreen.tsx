@@ -31,7 +31,10 @@ export interface RaceScreenProps {
   showFps?: boolean;
   youtubeMusic?: boolean;
   onExit: () => void;
+  /** Reinicia la carrera actual (pausa y «Repetir carrera»). */
   onRestart: () => void;
+  /** Avanza al siguiente tramo del campeonato o lo termina. */
+  onAdvance?: () => void;
 }
 
 interface FinishInfo {
@@ -52,6 +55,7 @@ export function RaceScreen({
   youtubeMusic = false,
   onExit,
   onRestart,
+  onAdvance,
 }: RaceScreenProps): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<RaceEngine | null>(null);
@@ -197,6 +201,30 @@ export function RaceScreen({
       // Online, los resultados los manda el servidor: aquí no se calculan.
       if (finishedRef.current || freeRoam || online) return;
       finishedRef.current = true;
+
+      // En contrarreloj solo hay una vuelta, así que `progress.lap` no sube al
+      // terminar. El fantasma hay que guardarlo aquí, al cruzar la meta, y no
+      // solo al detectar un cambio de vuelta.
+      if (timeTrial) {
+        const corredor = engine.simulation.getRacer(engine.playerId);
+        if (corredor) {
+          const lapTimes = corredor.progress.lapTimes;
+          const lapMs = lapTimes[lapTimes.length - 1];
+          if (lapMs && puntosFantasmaRef.current.length > 1) {
+            const meta = corredor.sim.state;
+            saveLapGhost(options.trackId, {
+              lapMs,
+              points: [...puntosFantasmaRef.current, {
+                tMs: lapMs,
+                x: meta.position.x,
+                y: meta.position.y,
+                z: meta.position.z,
+                yaw: meta.yaw,
+              }],
+            });
+          }
+        }
+      }
 
       const rows = engine.simulation.results();
       onRaceComplete?.(rows);
@@ -418,6 +446,7 @@ export function RaceScreen({
               nuevoRecordVuelta={finish.nuevoRecordVuelta}
               nuevoRecordCarrera={finish.nuevoRecordCarrera}
               onRestart={onRestart}
+              onAdvance={onAdvance}
               onExit={onExit}
             />
           </div>
@@ -435,6 +464,7 @@ interface ResultsProps {
   nuevoRecordVuelta: boolean;
   nuevoRecordCarrera: boolean;
   onRestart: () => void;
+  onAdvance?: () => void;
   onExit: () => void;
 }
 
@@ -446,11 +476,13 @@ function Results({
   nuevoRecordVuelta,
   nuevoRecordCarrera,
   onRestart,
+  onAdvance,
   onExit,
 }: ResultsProps): JSX.Element {
   const mine = rows.find((r) => r.racerId === playerId);
   const won = mine?.position === 1;
   const podium = (mine?.position ?? 99) <= 3;
+  const avanzar = onAdvance ?? onRestart;
 
   return (
     <>
@@ -535,7 +567,7 @@ function Results({
         <button className="boton-texto" onClick={onExit}>
           ← Menú principal
         </button>
-        <button className="boton-grande" onClick={onRestart}>
+        <button className="boton-grande" onClick={avanzar}>
           {championship ? championship.round + 1 < championship.total ? 'Siguiente mundo' : 'Terminar campeonato' : 'Repetir carrera'}
         </button>
       </div>
