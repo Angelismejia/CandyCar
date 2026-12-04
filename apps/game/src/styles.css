@@ -1411,7 +1411,7 @@ button {
   justify-content: space-between;
   padding: 0.55rem;
   background-size: cover;
-  background-position: center;
+  background-position: center 56%;
   isolation: isolate;
 }
 
@@ -2905,6 +2905,114 @@ input[type='checkbox'] {
   .perfil-cuenta-intro .perfil-vacio-sello { width: 48px; height: 48px; font-size: 1.5rem; }
   .perfil-form-preview { grid-template-columns: 1fr; }
   .perfil-form-preview label:first-child:nth-last-child(4) { grid-column: auto; }
+}
+
+/* Cuenta Candy Car: acceso editorial, ilustrado por el piloto elegido. */
+.cuenta-shell {
+  --piloto-acento: var(--color-piloto, #f26c9e);
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(390px, 1.06fr);
+  min-height: 590px;
+  overflow: hidden;
+  border: 1px solid rgba(113, 67, 48, 0.12);
+  border-radius: 28px;
+  background: #fffdf9;
+  box-shadow: 0 24px 70px rgba(74, 40, 32, 0.16);
+}
+.cuenta-showcase {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: clamp(1.4rem, 3vw, 2.5rem);
+  color: #fffaf4;
+  background:
+    radial-gradient(ellipse at 52% 43%, color-mix(in srgb, var(--piloto-acento) 70%, #fff) 0%, transparent 42%),
+    radial-gradient(ellipse at 80% 10%, rgba(250, 143, 180, 0.24), transparent 34%),
+    linear-gradient(150deg, #482238 0%, #713a51 52%, #a84f69 100%);
+  isolation: isolate;
+}
+.cuenta-showcase::before,
+.cuenta-showcase::after { position: absolute; z-index: -1; border: 1px solid rgba(255,255,255,.13); border-radius: 50%; content: ''; pointer-events: none; }
+.cuenta-showcase::before { width: 390px; height: 390px; top: 22%; left: 50%; transform: translateX(-50%); }
+.cuenta-showcase::after { width: 500px; height: 500px; top: 15%; left: 50%; transform: translateX(-50%); }
+.cuenta-marca { display: flex; align-items: center; gap: .55rem; font: 900 .9rem/1 var(--display); letter-spacing: .14em; }
+.cuenta-marca b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #ffe9a5; color: #7b3a54; font-size: 1.1rem; }
+.cuenta-marca small { margin-left: auto; color: rgba(255,255,255,.66); font: 800 .58rem/1 var(--texto-fuente); letter-spacing: .18em; }
+.cuenta-showcase-art { position: relative; display: grid; place-items: center; height: 290px; margin: .3rem 0 .4rem; }
+.cuenta-showcase-art picture { position: relative; z-index: 1; display: grid; place-items: center; width: 100%; height: 100%; }
+.cuenta-showcase-art img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 22px 18px rgba(30,10,24,.32)); animation: cuenta-flota 5s ease-in-out infinite; }
+@keyframes cuenta-flota { 0%,100% { transform: translateY(2px) rotate(-1deg); } 50% { transform: translateY(-8px) rotate(1deg); } }
+.cuenta-orbita { position: absolute; border: 1px solid rgba(255,255,255,.3); border-radius: 50%; }
+.orbita-uno { width: 230px; height: 62px; transform: rotate(-12deg); }
+.orbita-dos { width: 270px; height: 78px; transform: rotate(22deg); opacity: .58; }
+.cuenta-piloto-chip { position: absolute; z-index: 2; bottom: .3rem; left: 50%; display: flex; align-items: center; gap: .45rem; transform: translateX(-50%); padding: .48rem .7rem; border: 1px solid rgba(255,255,255,.3); border-radius: 999px; background: rgba(47,22,38,.48); backdrop-filter: blur(10px); color: #fff8ef; font-size: .61rem; font-weight: 900; letter-spacing: .1em; white-space: nowrap; }
+.cuenta-piloto-chip i,
+.cuenta-access-kicker i { width: 7px; height: 7px; border-radius: 50%; background: #a8f0c1; box-shadow: 0 0 0 4px rgba(168,240,193,.14); }
+.cuenta-showcase-copy { max-width: 380px; margin-top: auto; }
+.cuenta-showcase-copy > span { color: #ffd99b; font-size: .63rem; font-weight: 900; letter-spacing: .14em; }
+.cuenta-showcase-copy h2 { margin: .45rem 0; color: #fffaf4; font: 800 clamp(1.65rem,3vw,2.45rem)/1.03 var(--display); letter-spacing: -.03em; }
+.cuenta-showcase-copy p { max-width: 340px; margin: 0; color: rgba(255,250,244,.76); font-size: .83rem; line-height: 1.55; }
+.cuenta-beneficios { display: flex; gap: .55rem; margin-top: 1.1rem; }
+.cuenta-beneficios span { display: flex; align-items: center; gap: .35rem; padding: .45rem .65rem; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(255,255,255,.08); color: #ffe6aa; font-size: .8rem; }
+.cuenta-beneficios small { color: rgba(255,255,255,.86); font-size: .63rem; font-weight: 800; }
+.cuenta-access { display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: clamp(1.45rem,4vw,3.4rem); }
+.cuenta-access-heading { margin-bottom: 1.2rem; }
+.cuenta-access-kicker { display: flex; align-items: center; gap: .55rem; color: #548867; font-size: .62rem; font-weight: 900; letter-spacing: .14em; }
+.cuenta-access-heading h2,
+.cuenta-sesion-activa h2 { margin: .8rem 0 .4rem; color: #44283a; font: 800 clamp(1.75rem,3vw,2.35rem)/1.06 var(--display); letter-spacing: -.035em; }
+.cuenta-access-heading p,
+.cuenta-sesion-activa > p { margin: 0; color: #887a79; font-size: .84rem; line-height: 1.5; }
+.cuenta-shell .perfil-form-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem; margin: 0 0 1.1rem; padding: .28rem; border: 1px solid #eee6df; border-radius: 13px; background: #f8f4ef; }
+.cuenta-shell .perfil-form-tabs button { min-height: 40px; border: 0; border-radius: 9px; color: #817674; font-size: .78rem; }
+.cuenta-shell .perfil-form-tabs button.activa { background: #fff; color: #593447; box-shadow: 0 2px 8px rgba(57,35,34,.1); }
+.cuenta-shell .perfil-form-preview { display: grid; grid-template-columns: 1fr; gap: .9rem; width: 100%; max-width: none; margin: 0; }
+.cuenta-shell .perfil-form-preview label { gap: .42rem; color: #625456; font-size: .72rem; font-weight: 850; }
+.cuenta-shell .perfil-form-preview input { min-height: 49px; padding: 0 .9rem; border: 1px solid #e8ddd7; border-radius: 12px; outline: 0; background: #fff; color: #3f2d31; font: 600 .88rem/1 var(--texto-fuente); transition: border-color .18s ease,box-shadow .18s ease,background .18s ease; }
+.cuenta-shell .perfil-form-preview input::placeholder { color: #b3a7a1; font-weight: 500; }
+.cuenta-shell .perfil-form-preview input:focus { border-color: var(--piloto-acento); box-shadow: 0 0 0 4px color-mix(in srgb,var(--piloto-acento) 17%,transparent); }
+.cuenta-submit { display: flex; align-items: center; justify-content: space-between; min-height: 51px; margin-top: .2rem; padding: 0 1rem 0 1.15rem; border: 0; border-radius: 13px; background: linear-gradient(110deg,#8c3d62,#c35578); box-shadow: 0 8px 18px rgba(149,58,94,.2); color: #fff; font: 900 .84rem/1 var(--texto-fuente); cursor: pointer; transition: transform .18s ease,box-shadow .18s ease; }
+.cuenta-submit:hover { transform: translateY(-2px); box-shadow: 0 11px 22px rgba(149,58,94,.27); }
+.cuenta-submit:disabled { opacity: .7; cursor: wait; }
+.cuenta-submit span { font-size: 1.3rem; }
+.cuenta-error { margin: 0; padding: .65rem .75rem; border: 1px solid #f1c6c1; border-radius: 10px; background: #fff3f0; color: #a43c39; font-size: .75rem; line-height: 1.4; }
+.cuenta-seguridad { display: flex; align-items: center; gap: .55rem; margin-top: 1rem; padding-top: .85rem; border-top: 1px solid #eee8e3; }
+.cuenta-seguridad > span { color: #779a7c; font-size: 1.1rem; }
+.cuenta-seguridad p { margin: 0; color: #948986; font-size: .66rem; line-height: 1.45; }
+.cuenta-sesion-activa { display: grid; justify-items: start; }
+.cuenta-check { display: grid; place-items: center; width: 50px; height: 50px; margin-bottom: 1.1rem; border: 1px solid #c9e8cf; border-radius: 16px; background: #eef8ed; color: #47855a; font-size: 1.4rem; }
+.cuenta-perfil-resumen { display: flex; align-items: center; gap: .7rem; width: 100%; margin: 1.3rem 0; padding: .65rem; border: 1px solid #eee5de; border-radius: 14px; background: #fff; }
+.cuenta-perfil-resumen img { width: 52px; height: 52px; border-radius: 11px; background: #faedf1; object-fit: contain; }
+.cuenta-perfil-resumen span { display: grid; gap: .2rem; min-width: 0; }
+.cuenta-perfil-resumen strong { color: #4a303b; font-size: .83rem; }
+.cuenta-perfil-resumen small { color: #9a8d89; font-size: .7rem; }
+.cuenta-perfil-resumen i { margin-left: auto; color: #4d9868; font-size: .58rem; font-style: normal; font-weight: 900; letter-spacing: .08em; }
+.cuenta-perfil-resumen.desconectada i { color: #a38173; }
+.cuenta-logout { padding: .55rem 0; border: 0; background: transparent; color: #99516a; font-size: .76rem; font-weight: 850; cursor: pointer; }
+@media (max-width: 760px) {
+  .cuenta-shell { grid-template-columns: 1fr; min-height: 0; border-radius: 21px; }
+  .cuenta-showcase { display: grid; grid-template-columns: minmax(0,1fr) 145px; grid-template-rows: auto 1fr auto; min-height: 290px; padding: 1.2rem; }
+  .cuenta-marca { grid-column: 1 / -1; }
+  .cuenta-showcase-art { grid-column: 2; grid-row: 2 / 4; height: 190px; margin: 0; }
+  .cuenta-showcase-copy { grid-column: 1; grid-row: 2; align-self: end; margin: 0; }
+  .cuenta-showcase-copy h2 { font-size: 1.65rem; }
+  .cuenta-showcase-copy p { max-width: 260px; font-size: .72rem; }
+  .cuenta-showcase-copy > span { font-size: .52rem; }
+  .cuenta-piloto-chip { bottom: .05rem; font-size: .48rem; }
+  .cuenta-orbita.orbita-uno { width: 145px; }
+  .cuenta-orbita.orbita-dos { width: 165px; }
+  .cuenta-beneficios { grid-column: 1; gap: .35rem; margin-top: .8rem; }
+  .cuenta-beneficios span { padding: .35rem .48rem; }
+  .cuenta-beneficios small { font-size: .55rem; }
+  .cuenta-access { padding: 1.35rem; }
+}
+@media (max-width: 390px) {
+  .cuenta-showcase { grid-template-columns: minmax(0,1fr) 112px; min-height: 270px; padding: 1rem; }
+  .cuenta-showcase-art { height: 165px; }
+  .cuenta-showcase-copy h2 { font-size: 1.4rem; }
+  .cuenta-showcase-copy p { font-size: .66rem; }
+  .cuenta-access { padding: 1rem; }
 }
 
 /* --- Ranura de objeto en el HUD --- */

@@ -9,12 +9,12 @@ import { Personajes } from './Personajes.js';
 import { retratoDe } from './retratos.js';
 
 const WORLD_ART: Record<TrackId, string> = {
-  'candy-kingdom': '/img/worlds/candy-kingdom.webp',
-  'paraiso-caribeno': '/img/worlds/coco-spark-bay.webp',
-  'ciudad-neon': '/img/worlds/neon-gum-city.webp',
-  'reino-helado': '/img/worlds/sundae-summits.webp',
-  'volcan-rush': '/img/worlds/choco-lava-volcano.webp',
-  'ruta-galaxia': '/img/worlds/sprinkle-milky-way.webp',
+  'candy-kingdom': '/img/worlds/world-caramelo.webp',
+  'paraiso-caribeno': '/img/worlds/world-coco.webp',
+  'ciudad-neon': '/img/worlds/world-chicle.webp',
+  'reino-helado': '/img/worlds/world-sundae.webp',
+  'volcan-rush': '/img/worlds/world-chocolate.webp',
+  'ruta-galaxia': '/img/worlds/world-galaxia.webp',
 };
 
 const WORLD_SHORT: Record<TrackId, string> = {

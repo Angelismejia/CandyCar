@@ -12,6 +12,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "start": "tsx apps/server/src/index.ts",
     "dev": "concurrently -n server,game,mando -c magenta,cyan,yellow \"npm:dev:server\" \"npm:dev:game\" \"npm:dev:controller\"",
     "dev:server": "npm run dev -w @candy-car/server",
     "dev:game": "npm run dev -w @candy-car/game",

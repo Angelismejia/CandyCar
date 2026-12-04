@@ -132,10 +132,29 @@ export function resolveBaseUrl(opts: BaseUrlOptions): BaseUrlResult {
   };
 }
 
-/** Une la base con la ruta del mando y el codigo de emparejamiento. */
-export function buildControllerUrl(base: string, code: string, serveClients: boolean): string {
-  // Cuando este servidor sirve el mando, vive en /mando; si lo sirve Vite en
-  // su propio puerto, vive en la raiz.
-  const ruta = serveClients ? '/mando' : '/';
-  return `${base}${ruta}?c=${encodeURIComponent(code)}`;
+/**
+ * Une la base con la ruta del mando y el codigo de emparejamiento.
+ *
+ * La ruta cambia segun quien sirva el mando:
+ *  - Firebase Hosting o este mismo servidor con los clientes compilados: /mando
+ *  - Vite en su propio puerto durante el desarrollo: la raiz
+ *
+ * Equivocarse aqui no da ningun error: simplemente el QR lleva a una pagina
+ * que no es el mando, y el jugador no entiende por que no funciona.
+ */
+export function buildControllerUrl(base: string, code: string, ruta: string): string {
+  const limpia = ruta === '/' ? '' : ruta.replace(/\/+$/, '');
+  return `${base}${limpia}/?c=${encodeURIComponent(code)}`;
+}
+
+/** Decide en que ruta vive el mando. */
+export function controllerPath(opts: {
+  publicBaseUrl?: string;
+  serveClients: boolean;
+  override?: string;
+}): string {
+  if (opts.override) return opts.override;
+  // Con URL publica configurada, el mando lo sirve Firebase Hosting en /mando.
+  if (opts.publicBaseUrl && !/cambia-esto/.test(opts.publicBaseUrl)) return '/mando';
+  return opts.serveClients ? '/mando' : '/';
 }

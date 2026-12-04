@@ -71,7 +71,7 @@ export const CANDY_KINGDOM: TrackDefinition = {
     sunIntensity: 1.5,
     ambientColor: '#ffd9ef',
     ambientIntensity: 0.85,
-    groundColor: '#8de0a8',
+    groundColor: '#c989a8',
   },
 };
 
@@ -101,7 +101,7 @@ export const PARAISO_CARIBENO: TrackDefinition = {
     sunIntensity: 1.7,
     ambientColor: '#bfe6ff',
     ambientIntensity: 0.8,
-    groundColor: '#f2e2b8',
+    groundColor: '#d9b879',
   },
 };
 
@@ -131,7 +131,7 @@ export const CIUDAD_NEON: TrackDefinition = {
     sunIntensity: 0.9,
     ambientColor: '#7b5cff',
     ambientIntensity: 0.7,
-    groundColor: '#140a2e',
+    groundColor: '#17102f',
   },
 };
 
@@ -162,7 +162,7 @@ export const REINO_HELADO: TrackDefinition = {
     sunIntensity: 1.3,
     ambientColor: '#ffe6cf',
     ambientIntensity: 0.95,
-    groundColor: '#fff6e8',
+    groundColor: '#dce9f1',
   },
 };
 
@@ -192,7 +192,7 @@ export const VOLCAN_RUSH: TrackDefinition = {
     sunIntensity: 1.25,
     ambientColor: '#c47a44',
     ambientIntensity: 0.78,
-    groundColor: '#4a2a16',
+    groundColor: '#4b3025',
   },
 };
 
@@ -223,7 +223,7 @@ export const RUTA_GALAXIA: TrackDefinition = {
     sunIntensity: 1.1,
     ambientColor: '#6f5cff',
     ambientIntensity: 0.65,
-    groundColor: '#07061c',
+    groundColor: '#15102c',
   },
 };
 

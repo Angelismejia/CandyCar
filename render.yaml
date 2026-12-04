@@ -18,8 +18,8 @@ services:
     runtime: node
     plan: free
     region: oregon
-    buildCommand: npm ci
-    startCommand: npx tsx apps/server/src/index.ts
+    buildCommand: npm ci --include=dev
+    startCommand: npm start
     healthCheckPath: /health
     autoDeploy: true
     envVars:
@@ -38,5 +38,8 @@ services:
         value: https://candy-car-39eec.web.app
       # Desde dónde se acepta la conexión. Sin esto, el navegador bloquea el
       # WebSocket por venir de otro origen.
+      # Ruta donde Firebase Hosting sirve el volante del movil.
+      - key: CONTROLLER_PATH
+        value: /mando
       - key: ALLOWED_ORIGINS
         value: https://candy-car-39eec.web.app,https://candy-car-39eec.firebaseapp.com

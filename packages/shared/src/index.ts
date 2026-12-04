@@ -7,4 +7,5 @@ export * from './characters.js';
 export * from './items.js';
 export * from './net.js';
 export * from './rooms.js';
+export * from './social.js';
 export * from './orientation.js';

@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { NEUTRAL_INPUT, type ControllerSlot } from '@candy-car/shared';
 import { PairingRegistry } from '../src/pairing.js';
-import { buildControllerUrl, resolveBaseUrl } from '../src/network.js';
+import { buildControllerUrl, controllerPath, resolveBaseUrl } from '../src/network.js';
 
 const HUECOS: ControllerSlot[] = [
   { slotId: 'jugador-1', label: 'Jugador 1', takenBy: null },
@@ -227,7 +227,7 @@ describe('URL del mando', () => {
     expect(r.secure).toBe(true);
     expect(r.base.startsWith('https://')).toBe(true);
     expect(r.base).toContain(':8787');
-    expect(buildControllerUrl(r.base, '123456', true)).toContain('/mando?c=123456');
+    expect(buildControllerUrl(r.base, '123456', '/mando')).toContain('/mando/?c=123456');
   });
 
   it('sin https avisa de que no habrá volante por movimiento', () => {
@@ -252,6 +252,34 @@ describe('URL del mando', () => {
     expect(r.origen).toBe('PUBLIC_BASE_URL');
     expect(r.base).toBe('https://mi-tunel.trycloudflare.com');
     expect(r.secure).toBe(true);
+  });
+
+  it('en desarrollo el mando vive en la raiz del servidor de Vite', () => {
+    expect(controllerPath({ serveClients: false })).toBe('/');
+    expect(buildControllerUrl('http://10.0.0.5:5274', '123456', '/')).toBe(
+      'http://10.0.0.5:5274/?c=123456',
+    );
+  });
+
+  it('con URL publica el mando vive en /mando, lo sirva quien lo sirva', () => {
+    // Es el caso de produccion: el juego y el mando los sirve Firebase
+    // Hosting y el servidor de carreras vive en otro sitio. Si aqui se
+    // devolviera la raiz, el QR llevaria al juego en vez de al volante.
+    expect(
+      controllerPath({ publicBaseUrl: 'https://candy-car.web.app', serveClients: false }),
+    ).toBe('/mando');
+  });
+
+  it('la URL de ejemplo del .env no cuenta como configurada', () => {
+    expect(
+      controllerPath({ publicBaseUrl: 'https://cambia-esto.trycloudflare.com', serveClients: false }),
+    ).toBe('/');
+  });
+
+  it('se puede forzar la ruta del mando con una variable de entorno', () => {
+    expect(
+      controllerPath({ publicBaseUrl: 'https://x.web.app', serveClients: true, override: '/volante' }),
+    ).toBe('/volante');
   });
 
   it('nunca se cuela la URL de ejemplo del archivo .env', () => {

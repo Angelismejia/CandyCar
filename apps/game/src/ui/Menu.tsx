@@ -5,12 +5,13 @@
  * lleva: fichas de personajes, récords y configuración.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TRACKS, getCharacter, type TrackId } from '@candy-car/shared';
 import { formatTime, loadProgression, type Settings } from '../util.js';
 import { CabeceraPantalla } from './Submenus.js';
 import { ErrorAvatar, procesarAvatar } from './avatar.js';
 import { retratoDe } from './retratos.js';
+import { accountClient } from '../net/cuentaCliente.js';
 
 type PerfilTab = 'resumen' | 'records' | 'seguidores' | 'siguiendo' | 'amigos' | 'cuenta';
 
@@ -32,8 +33,42 @@ export function PerfilScreen({
   const [cargando, setCargando] = useState(false);
   const [tab, setTab] = useState<PerfilTab>('resumen');
   const [vistaCuenta, setVistaCuenta] = useState<'entrar' | 'crear'>('entrar');
+  const [cuenta, setCuenta] = useState<import('@candy-car/shared').Sesion | null>(null);
+  const [cuentaConectada, setCuentaConectada] = useState(false);
+  const [usuarioCuenta, setUsuarioCuenta] = useState('');
+  const [nombreCuenta, setNombreCuenta] = useState(settings.playerName || '');
+  const [claveCuenta, setClaveCuenta] = useState('');
+  const [enviandoCuenta, setEnviandoCuenta] = useState(false);
+  const [errorCuenta, setErrorCuenta] = useState('');
   const [editarNombre, setEditarNombre] = useState(false);
   const retrato = retratoDe(personaje.id);
+
+  useEffect(() => accountClient.subscribe((session, connected) => {
+    setCuenta(session);
+    setCuentaConectada(connected);
+  }), []);
+
+  const enviarCuenta = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault();
+    setErrorCuenta('');
+    setEnviandoCuenta(true);
+    try {
+      const respuesta = vistaCuenta === 'entrar'
+        ? await accountClient.enter(usuarioCuenta, claveCuenta)
+        : await accountClient.register({
+            usuario: usuarioCuenta,
+            clave: claveCuenta,
+            nombre: nombreCuenta || usuarioCuenta,
+            personaje: settings.character,
+          });
+      if (!respuesta.ok) setErrorCuenta(respuesta.error ?? 'No se pudo completar el acceso.');
+      else setClaveCuenta('');
+    } catch (error) {
+      setErrorCuenta(error instanceof Error ? error.message : 'No se pudo contactar con el servidor.');
+    } finally {
+      setEnviandoCuenta(false);
+    }
+  };
 
   const elegirFoto = async (archivo: File | undefined): Promise<void> => {
     if (!archivo) return;
@@ -71,7 +106,7 @@ export function PerfilScreen({
           </div>
 
           <div className="perfil-identidad">
-            <span className="perfil-kicker">Perfil local · invitado</span>
+            <span className="perfil-kicker">{cuenta ? `Cuenta · @${cuenta.perfil.usuario}` : 'Perfil local · invitado'}</span>
             {editarNombre ? (
               <label className="perfil-editar-nombre">
                 <span className="hud-etiqueta">Nombre visible</span>
@@ -202,22 +237,54 @@ export function PerfilScreen({
         )}
 
         {tab === 'cuenta' && (
-          <section className="panel perfil-cuenta-panel">
-            <div className="perfil-cuenta-intro">
-              <span className="perfil-vacio-sello" aria-hidden="true">✦</span>
-              <div><span className="hud-etiqueta">Juega a tu manera</span><h2>Tu cuenta, tu comunidad</h2><p>El acceso será opcional: podrás correr como invitado o iniciar sesión para encontrar amigos y seguir sus carreras.</p></div>
+          <section className="cuenta-shell" style={{ ['--color-piloto' as string]: colorKart }}>
+            <div className="cuenta-showcase">
+              <span className="cuenta-marca"><b>✦</b> CANDY CAR <small>RACE CLUB</small></span>
+              <div className="cuenta-showcase-art">
+                <span className="cuenta-orbita orbita-uno" /><span className="cuenta-orbita orbita-dos" />
+                <picture><source srcSet={retrato.webp} type="image/webp" /><img src={retrato.png} alt={`${personaje.name}, tu piloto`} /></picture>
+                <span className="cuenta-piloto-chip"><i /> TU PILOTO · {personaje.name.toUpperCase()}</span>
+              </div>
+              <div className="cuenta-showcase-copy">
+                <span>LA PISTA SE DISFRUTA MÁS EN EQUIPO</span>
+                <h2>Tu gente.<br />Tu próxima carrera.</h2>
+                <p>Guarda tu perfil y vuelve a encontrar a tus amigos en cada mundo de Candy Car.</p>
+              </div>
+              <div className="cuenta-beneficios"><span>♡ <small>Amigos</small></span><span>✦ <small>Tu perfil</small></span><span>↗ <small>Carreras</small></span></div>
             </div>
-            <div className="perfil-form-tabs" role="tablist" aria-label="Tipo de acceso">
-              <button className={vistaCuenta === 'entrar' ? 'activa' : ''} onClick={() => setVistaCuenta('entrar')} role="tab" aria-selected={vistaCuenta === 'entrar'}>Iniciar sesión</button>
-              <button className={vistaCuenta === 'crear' ? 'activa' : ''} onClick={() => setVistaCuenta('crear')} role="tab" aria-selected={vistaCuenta === 'crear'}>Crear cuenta</button>
+
+            <div className="cuenta-access">
+              {cuenta ? (
+                <div className="cuenta-sesion-activa">
+                  <span className="cuenta-check">✓</span>
+                  <span className="hud-etiqueta">SESIÓN ACTIVA</span>
+                  <h2>¡Qué bueno verte, {cuenta.perfil.nombre}!</h2>
+                  <p>{cuentaConectada ? 'Tu cuenta está conectada. Tu piloto y tu comunidad te esperan en la pista.' : 'Tu sesión sigue guardada; vuelve a conectarte para acceder a tu comunidad.'}</p>
+                  <div className={`cuenta-perfil-resumen${cuentaConectada ? '' : ' desconectada'}`}><img src={retrato.webp} alt="" /><span><strong>{cuenta.perfil.nombre}</strong><small>@{cuenta.perfil.usuario}</small></span><i>{cuentaConectada ? 'EN LÍNEA' : 'SIN CONEXIÓN'}</i></div>
+                  <button className="cuenta-logout" onClick={() => void accountClient.logout()}>Cerrar sesión</button>
+                </div>
+              ) : (
+                <>
+                  <div className="cuenta-access-heading">
+                    <span className="cuenta-access-kicker"><i /> ACCESO DE PILOTO</span>
+                    <h2>{vistaCuenta === 'entrar' ? 'Qué bueno verte.' : 'Únete a la carrera.'}</h2>
+                    <p>{vistaCuenta === 'entrar' ? 'Entra a tu cuenta y vuelve a la pista.' : 'Crea tu perfil y encuentra a tu gente.'}</p>
+                  </div>
+                  <div className="perfil-form-tabs" role="tablist" aria-label="Tipo de acceso">
+                    <button className={vistaCuenta === 'entrar' ? 'activa' : ''} onClick={() => { setVistaCuenta('entrar'); setErrorCuenta(''); }} role="tab" aria-selected={vistaCuenta === 'entrar'}>Iniciar sesión</button>
+                    <button className={vistaCuenta === 'crear' ? 'activa' : ''} onClick={() => { setVistaCuenta('crear'); setErrorCuenta(''); }} role="tab" aria-selected={vistaCuenta === 'crear'}>Crear cuenta</button>
+                  </div>
+                  <form className="perfil-form-preview" onSubmit={(event) => void enviarCuenta(event)}>
+                    {vistaCuenta === 'crear' && <label>Nombre de piloto<input autoComplete="nickname" maxLength={20} value={nombreCuenta} onChange={(event) => setNombreCuenta(event.target.value)} placeholder="¿Cómo te llamarán?" required /></label>}
+                    <label>Nombre de usuario<input autoComplete="username" minLength={3} maxLength={16} value={usuarioCuenta} onChange={(event) => setUsuarioCuenta(event.target.value)} placeholder="Tu usuario" required /></label>
+                    <label>Contraseña<input autoComplete={vistaCuenta === 'crear' ? 'new-password' : 'current-password'} type="password" minLength={6} maxLength={128} value={claveCuenta} onChange={(event) => setClaveCuenta(event.target.value)} placeholder="Mínimo 6 caracteres" required /></label>
+                    {errorCuenta && <p className="cuenta-error" role="alert">{errorCuenta}</p>}
+                    <button className="cuenta-submit" type="submit" disabled={enviandoCuenta}>{enviandoCuenta ? 'Conectando…' : vistaCuenta === 'crear' ? 'Crear mi cuenta' : 'Entrar a Candy Car'}<span>→</span></button>
+                  </form>
+                  <div className="cuenta-seguridad"><span>♧</span><p>Tu contraseña se guarda protegida. Puedes seguir jugando como invitado.</p></div>
+                </>
+              )}
             </div>
-            <div className="perfil-form-preview" aria-disabled="true">
-              {vistaCuenta === 'crear' && <label>Nombre de piloto<input disabled placeholder="¿Cómo te llamarán?" /></label>}
-              <label>Correo electrónico<input disabled type="email" placeholder="tu@correo.com" /></label>
-              <label>Contraseña<input disabled type="password" placeholder="••••••••" /></label>
-              <button className="boton-grande" disabled>{vistaCuenta === 'crear' ? 'Crear mi cuenta' : 'Entrar a Candy Car'}</button>
-            </div>
-            <p className="perfil-cuenta-nota">Vista previa de la interfaz. El servidor de cuentas todavía no está conectado; estos campos no aceptan ni envían datos.</p>
           </section>
         )}
       </div>

@@ -228,28 +228,97 @@ function makeGroundTexture(base: string, seed: number): THREE.Texture {
   return texture;
 }
 
-const GROUND_TEXTURES: Record<string, string> = {
-  'candy-kingdom': 'candy-kingdom.webp',
-  'paraiso-caribeno': 'coco-spark-bay.webp',
-  'ciudad-neon': 'neon-gum-city.webp',
-  'reino-helado': 'sundae-summits.webp',
-  'volcan-rush': 'choco-lava-volcano.webp',
-  'ruta-galaxia': 'sprinkle-milky-way.webp',
-};
-
 function groundTextureFor(trackId: string, base: string): THREE.Texture {
-  const file = GROUND_TEXTURES[trackId];
-  if (!file) return makeGroundTexture(base, hashString(trackId));
-
-  const texture = new THREE.TextureLoader().load(`/img/worlds/${file}`);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(240, 240);
-  texture.anisotropy = 8;
-  return texture;
+  // Las ilustraciones panorámicas sirven de referencia de arte para cada
+  // mundo; en el suelo usamos grano procedural para no repetir castillos,
+  // carreteras o elementos del paisaje como una textura plana.
+  return makeGroundTexture(base, hashString(trackId));
 }
 
 /** Montañas de helado: barquillos coronados por bolas de nata y fresa. */
+function buildWorldLandmark(
+  id: string,
+  keep: <T extends { dispose: () => void }>(resource: T) => T,
+): THREE.Group {
+  const group = new THREE.Group();
+  const material = (color: string, roughness = 0.4, emissive?: string): THREE.MeshStandardMaterial =>
+    keep(new THREE.MeshStandardMaterial({
+      color,
+      roughness,
+      metalness: id === 'ciudad-neon' || id === 'ruta-galaxia' ? 0.28 : 0.02,
+      ...(emissive ? { emissive: new THREE.Color(emissive), emissiveIntensity: 0.75 } : {}),
+    }));
+  const add = (geometry: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
+    const mesh = new THREE.Mesh(keep(geometry), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+
+  if (id === 'candy-kingdom') {
+    const cake = material('#f3b6ce', 0.3);
+    const icing = material('#fff0f5', 0.24);
+    const roof = material('#e85e9d', 0.28);
+    add(new THREE.BoxGeometry(48, 22, 34), cake, 0, 11, 0);
+    add(new THREE.BoxGeometry(52, 4, 38), icing, 0, 23, 0);
+    for (const [x, z] of [[-19,-13],[-19,13],[19,-13],[19,13],[0,0]] as const) {
+      const tall = x === 0 && z === 0;
+      const h = tall ? 48 : 34;
+      add(new THREE.CylinderGeometry(5.2, 6.2, h, 16), cake, x, 22 + h / 2 - 5, z);
+      add(new THREE.ConeGeometry(8, 15, 16), roof, x, 22 + h + 2.5, z);
+      add(new THREE.SphereGeometry(1.5, 12, 8), icing, x, 22 + h + 11, z);
+    }
+  } else if (id === 'paraiso-caribeno') {
+    const porcelain = material('#fff3dd', 0.28);
+    const stripe = material('#f17b9b', 0.25);
+    add(new THREE.CylinderGeometry(7, 9, 40, 24), porcelain, 0, 20, 0);
+    add(new THREE.CylinderGeometry(8, 8, 4, 24), stripe, 0, 31, 0);
+    add(new THREE.CylinderGeometry(9, 9, 2, 24), stripe, 0, 41, 0);
+    add(new THREE.ConeGeometry(8, 9, 20), stripe, 0, 46, 0);
+    add(new THREE.SphereGeometry(2.2, 12, 8), material('#baf8ff', 0.15, '#56e8ff'), 0, 42, 0);
+  } else if (id === 'ciudad-neon') {
+    const tower = material('#252052', 0.32);
+    const cyan = material('#7df6ff', 0.18, '#3deaff');
+    const magenta = material('#ff68d2', 0.18, '#ff42ca');
+    for (const [x, z, h] of [[-20,0,65],[18,2,90],[0,-17,53]] as const) {
+      add(new THREE.BoxGeometry(14, h, 13), tower, x, h / 2, z);
+      add(new THREE.BoxGeometry(16, 1.5, 15), x < 0 ? magenta : cyan, x, h + 0.8, z);
+    }
+    const ring = add(new THREE.TorusGeometry(20, 1.4, 12, 64), cyan, 0, 25, 20);
+    ring.rotation.y = Math.PI / 2;
+  } else if (id === 'reino-helado') {
+    const ice = material('#bceeff', 0.2, '#73d8ff');
+    const snow = material('#fff9f0', 0.42);
+    for (const [x, h, z] of [[-20,46,0],[-7,62,-4],[11,52,1],[25,38,-2]] as const) {
+      add(new THREE.ConeGeometry(17, h, 9), ice, x, h / 2, z);
+      add(new THREE.SphereGeometry(14, 12, 8), snow, x, h - 6, z);
+    }
+    const waterfallMaterial = material('#7deaff', 0.16, '#46d5ff');
+    waterfallMaterial.transparent = true;
+    waterfallMaterial.opacity = 0.78;
+    waterfallMaterial.depthWrite = false;
+    add(new THREE.BoxGeometry(8, 42, 1), waterfallMaterial, 7, 22, 4);
+  } else if (id === 'volcan-rush') {
+    const cocoa = material('#512c27', 0.62);
+    const lava = material('#ff8a36', 0.2, '#ff4b17');
+    add(new THREE.ConeGeometry(55, 112, 20), cocoa, 0, 56, 0);
+    add(new THREE.CylinderGeometry(19, 24, 7, 20), lava, 0, 107, 0);
+    const stream = add(new THREE.BoxGeometry(8, 42, 2), lava, 31, 25, 0);
+    stream.rotation.z = -0.22;
+  } else {
+    const candy = material('#f48fdf', 0.24, '#ad5dff');
+    const chocolate = material('#613c78', 0.38);
+    const ringMat = material('#ffe5a0', 0.18, '#ffbd64');
+    add(new THREE.SphereGeometry(26, 24, 16), candy, -18, 42, 0);
+    add(new THREE.SphereGeometry(34, 24, 16), chocolate, 27, 61, -8);
+    const orbit = add(new THREE.TorusGeometry(43, 1.1, 10, 64), ringMat, 27, 61, -8);
+    orbit.rotation.set(0.8, 0.1, 0.2);
+  }
+  return group;
+}
+
 function iceDecor(): DecorSpec {
   const barquillo = new THREE.ConeGeometry(2.2, 8, 8);
   const bola = new THREE.SphereGeometry(2.6, 14, 11);
@@ -496,6 +565,16 @@ export function buildEnvironment(scene: THREE.Scene, track: TrackGeometry): Envi
     added.push(o);
     return o;
   };
+
+  // A sculpted landmark gives each course a recognizable skyline inspired by
+  // its approved landscape art without using a flat picture in the 3D scene.
+  const landmark = buildWorldLandmark(def.id, keep);
+  const landmarkDistance = track.length * 0.38;
+  const landmarkPoint = track.pointAt(landmarkDistance, track.halfWidth + 110);
+  const landmarkSample = track.sampleAtDistance(landmarkDistance);
+  landmark.position.set(landmarkPoint.x, landmarkPoint.y, landmarkPoint.z);
+  landmark.rotation.y = Math.atan2(landmarkSample.tangent.x, landmarkSample.tangent.z);
+  place(landmark);
 
   // --- Cielo y niebla ------------------------------------------------------
   const sky = place(buildSky(amb.skyTop, amb.skyBottom));
