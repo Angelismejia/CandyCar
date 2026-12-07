@@ -290,31 +290,24 @@ poder clonar el repositorio y programar.
 
 ---
 
-## Estado
+## Qué falta
 
-Hitos 1, 2 y 3 terminados: se corre en los seis mundos contra la IA, el móvil
-funciona como volante y el multijugador online está en pie.
+El juego está completo de jugar: seis mundos, cinco modos, multijugador online,
+modo fiesta y las cuentas con amigos y chat. Lo que queda, dicho sin rodeos:
 
-Del hito 4 ya está jugable casi todo — **campeonato** por puntos,
-**contrarreloj** con fantasma, **entrenamiento** guiado, **conducción libre** y
-los objetos—, además de las cuentas, los amigos y los seguidores, que no
-estaban en el plan. Falta lo que queda de ese hito: las **habilidades
-especiales de cada piloto** (hoy son solo texto en su ficha, no hacen nada) y
-el **garaje y la tienda**, que es lo único para lo que servirían las monedas
-que ya se acumulan. Del hito 5 ya está la **pantalla partida y el modo fiesta** —hasta cuatro
-móviles en un mismo monitor, cada uno con su vista— y el audio está empezado
-(música de fondo y golpes sintetizados). Quedan más efectos de sonido y los
-presets de calidad gráfica.
+- **Las habilidades especiales de cada piloto.** Cada personaje anuncia la suya
+  en su ficha —nombre, duración y recarga— y hoy no hace nada en la física. Es
+  lo que más promete y menos cumple.
+- **El garaje y la tienda.** Es lo único para lo que servirían las monedas que
+  ya se recogen en carrera.
+- **Más efectos de sonido.** Hay música y golpes contra obstáculos; el motor,
+  el derrape y los objetos siguen mudos.
+
+Y una regla que se respeta sin excepciones: **ningún botón del menú miente.**
+Lo que todavía no existe aparece atenuado y dice cuándo llega, en lugar de
+abrir una pantalla vacía.
 
 El detalle, en [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
-
-Ningún botón del menú miente: lo que todavía no existe aparece atenuado con la
-etiqueta del hito en el que llega.
-
-El chat entre amigos ya tiene pantalla: se abre desde la ficha de cualquier
-amigo o desde el botón **Escribir** de la lista, y los mensajes llegan solos,
-sin recargar. Solo se puede escribir entre amigos, y eso lo imponen las reglas
-de Firestore, no la interfaz.
 
 ---
 
