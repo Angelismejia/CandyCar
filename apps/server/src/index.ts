@@ -124,7 +124,27 @@ function olvidarSocket(socketId: string, cuentaId: string): boolean {
 }
 
 // --- Comprobacion de salud ---------------------------------------------------
-app.get('/health', (_req, res) => {
+/*
+ * Estado del servidor, legible desde el navegador.
+ *
+ * El juego lo consulta antes de entrar en multijugador para despertar el
+ * servicio: el plan gratuito de Render duerme el proceso tras 15 minutos y
+ * tarda cerca de un minuto en volver. Pidiendo esto primero, la espera se
+ * puede contar y explicar en pantalla en vez de dejar el WebSocket colgado
+ * sin que nadie sepa por que.
+ *
+ * Necesita cabecera de CORS porque lo pide un `fetch` desde otro origen: el
+ * juego vive en Firebase Hosting y esto en Render. Se responde solo a los
+ * origenes ya autorizados, los mismos que pueden abrir el WebSocket.
+ */
+app.get('/health', (req, res) => {
+  const origin = req.headers.origin;
+  if (origin && origenPermitido(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  // Sin cache: lo que se pregunta es si esta vivo AHORA.
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     ok: true,
     uptime: Math.round(process.uptime()),

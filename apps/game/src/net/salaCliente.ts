@@ -7,6 +7,7 @@
  */
 
 import { io, type Socket } from 'socket.io-client';
+import { marcarServidorVivo } from './despertarServidor.js';
 import {
   SALA,
   SALA_SRV,
@@ -114,6 +115,9 @@ class SalaCliente {
     this.socket = socket;
 
     socket.on('connect', () => {
+      // El socket esta en pie: el servidor esta despierto y no hace falta
+      // ir a preguntarle a `/health` en la siguiente pantalla.
+      marcarServidorVivo();
       this.actualizar({ conectado: true, error: null });
       this.arrancarPing();
     });

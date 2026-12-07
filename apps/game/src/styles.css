@@ -2898,6 +2898,183 @@ input[type='checkbox'] {
   font: 700 1rem var(--display);
 }
 
+/* ---------------------------------------------------------------------------
+   Esperando a que despierte el servidor de carreras
+--------------------------------------------------------------------------- */
+.conectando {
+  position: fixed;
+  z-index: 140;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--vainilla);
+}
+
+.conectando-caja {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: min(100%, 460px);
+  padding: 1.6rem 1.3rem 1.1rem;
+  border: 3px solid var(--crema-borde);
+  border-radius: 26px;
+  background: var(--blanco-calido);
+  color: var(--chocolate);
+  text-align: center;
+  box-shadow: var(--sombra-l);
+}
+
+.conectando-rotulo {
+  padding: 0.2rem 0.8rem;
+  border-radius: 999px;
+  background: var(--vainilla);
+  color: var(--texto-suave);
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.conectando-caja h2 {
+  margin: 0.4rem 0 0;
+  font: 700 1.3rem/1.2 var(--display);
+}
+
+.conectando-caja p {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--texto-suave);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* La pista: el kart da vueltas mientras se espera. Sin porcentaje, porque
+   nadie sabe cuánto tarda en arrancar el servicio y un número inventado que
+   se atasca en el 90 % es peor que no poner ninguno. */
+.conectando-pista {
+  position: relative;
+  width: min(100%, 300px);
+  height: 92px;
+  margin: 0.6rem 0 0.2rem;
+  border: 3px dashed var(--crema-borde);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.conectando-kart {
+  position: absolute;
+  top: 50%;
+  /* Se anima `left` en porcentaje y no un `translate` de píxeles fijos: la
+     pista es flexible y con una medida fija el kart se salía fuera en las
+     pantallas estrechas y desaparecía media vuelta. */
+  left: 6%;
+  font-size: 1.9rem;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  animation: conectando-vuelta 2.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.conectando-dulce {
+  position: absolute;
+  top: 50%;
+  font-size: 1.05rem;
+  opacity: 0.55;
+  transform: translateY(-50%);
+}
+
+.conectando-dulce--1 { left: 24%; }
+.conectando-dulce--2 { left: 52%; }
+.conectando-dulce--3 { left: 78%; }
+
+@keyframes conectando-vuelta {
+  0%,
+  4% {
+    left: 6%;
+    transform: translate(-50%, -50%) scaleX(1);
+  }
+  46%,
+  50% {
+    left: 94%;
+    transform: translate(-50%, -50%) scaleX(1);
+  }
+  54% {
+    left: 94%;
+    transform: translate(-50%, -50%) scaleX(-1);
+  }
+  96%,
+  100% {
+    left: 6%;
+    transform: translate(-50%, -50%) scaleX(-1);
+  }
+}
+
+/* Quien prefiere no ver animaciones ve un latido suave en su lugar. */
+@media (prefers-reduced-motion: reduce) {
+  .conectando-kart {
+    left: 50%;
+    animation: conectando-latido 1.6s ease-in-out infinite;
+  }
+  @keyframes conectando-latido {
+    50% {
+      opacity: 0.35;
+    }
+  }
+}
+
+.conectando-tiempo {
+  color: var(--texto-suave);
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.conectando-triste {
+  font-size: 2.4rem;
+  filter: grayscale(0.5);
+}
+
+.conectando-salir {
+  margin-top: 0.3rem;
+}
+
+/* --- Aviso de reconexión encima de la carrera --- */
+.reconectando {
+  position: absolute;
+  z-index: 40;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  border: 2px solid var(--crema-borde);
+  border-radius: 999px;
+  background: rgba(255, 250, 243, 0.96);
+  color: var(--chocolate);
+  font-size: 0.82rem;
+  font-weight: 800;
+  box-shadow: 0 5px 18px rgba(81, 40, 23, 0.25);
+}
+
+.reconectando-punto {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--fresa);
+  animation: reconectando-late 1s ease-in-out infinite;
+}
+
+@keyframes reconectando-late {
+  50% {
+    opacity: 0.25;
+  }
+}
+
 /* --- Foto de perfil --- */
 
 .tarjeta-perfil {

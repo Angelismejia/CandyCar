@@ -16,6 +16,7 @@ import { SetupScreen } from './SetupScreen.js';
 import { RaceScreen } from './RaceScreenCargada.js';
 import type { JugadorLocal } from '../engine/RaceEngine.js';
 import { ConnectPhone } from './ConnectPhone.js';
+import { ConServidor } from './PantallaConectando.js';
 import { Online } from './Online.js';
 import { Introduccion } from './Introduccion.js';
 import { salaCliente } from '../net/salaCliente.js';
@@ -283,19 +284,23 @@ export function App(): JSX.Element {
 
     case 'telefono':
       return (
-        <ConnectPhone
-          onBack={() => setScreen('multijugador')}
-          slots={[{ slotId: 'jugador-1', label: 'Jugador 1' }]}
-        />
+        <ConServidor titulo="Volante del móvil" onCancelar={() => setScreen('multijugador')}>
+          <ConnectPhone
+            onBack={() => setScreen('multijugador')}
+            slots={[{ slotId: 'jugador-1', label: 'Jugador 1' }]}
+          />
+        </ConServidor>
       );
 
     case 'online':
       return (
-        <Online
-          settings={settings}
-          onChange={patchSettings}
-          onBack={() => setScreen('multijugador')}
-        />
+        <ConServidor titulo="Multijugador online" onCancelar={() => setScreen('multijugador')}>
+          <Online
+            settings={settings}
+            onChange={patchSettings}
+            onBack={() => setScreen('multijugador')}
+          />
+        </ConServidor>
       );
 
     case 'carrera-online': {
@@ -414,6 +419,7 @@ export function App(): JSX.Element {
     */
     case 'fiesta':
       return (
+        <ConServidor titulo="Modo fiesta" onCancelar={() => setScreen('multijugador')}>
         <ConnectPhone
           onBack={() => setScreen('multijugador')}
           titulo="Modo fiesta"
@@ -443,6 +449,7 @@ export function App(): JSX.Element {
             setScreen('carrera-fiesta');
           }}
         />
+        </ConServidor>
       );
 
     case 'carrera-fiesta': {

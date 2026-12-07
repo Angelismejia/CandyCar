@@ -17,6 +17,7 @@ import type { CarreraOnline } from '../net/carreraOnline.js';
 import { formatTime, loadLapGhost, recordRace, saveLapGhost, type GhostPoint } from '../util.js';
 import { ControlesTactiles, tieneTactil } from './ControlesTactiles.js';
 import type { TouchInput } from '../input/localInput.js';
+import { AvisoReconectando } from './PantallaConectando.js';
 
 export interface RaceScreenProps {
   options: RaceEngineOptions;
@@ -305,6 +306,20 @@ export function RaceScreen({
   /** Cuantas vistas hay en pantalla, para dibujar la linea que las separa. */
   const vistasFiesta = snapshot?.locales.length ?? 0;
 
+  /*
+    Conexion perdida en plena carrera online.
+
+    No se saca al jugador de golpe: el kart sigue en pantalla y encima se
+    pone un aviso, porque la mayoria de los cortes duran un segundo y
+    echarle de la carrera seria peor que el corte. Socket.IO reintenta solo;
+    esto unicamente lo cuenta.
+  */
+  const [conexionPerdida, setConexionPerdida] = useState(false);
+  useEffect(() => {
+    if (!online) return undefined;
+    return salaCliente.subscribe((e) => setConexionPerdida(!e.conectado));
+  }, [online]);
+
   return (
     <div
       className={`carrera${youtubeMusic ? ' con-musica-youtube' : ''}${
@@ -382,6 +397,8 @@ export function RaceScreen({
         En modo fiesta no se pone: con varios jugando, cada marcador ya lleva
         su nombre y este aviso solo nombraba a uno, en medio de la pantalla.
       */}
+      <AvisoReconectando perdida={conexionPerdida && !finish} />
+
       {mandoTelefono && !finish && vistasFiesta < 2 && (
         <div className="indicador-mando">📱 {mandoTelefono} al volante</div>
       )}

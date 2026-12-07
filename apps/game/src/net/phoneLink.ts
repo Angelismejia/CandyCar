@@ -9,6 +9,7 @@
  */
 
 import { io, type Socket } from 'socket.io-client';
+import { marcarServidorVivo } from './despertarServidor.js';
 import {
   JUEGO,
   NEUTRAL_INPUT,
@@ -121,7 +122,11 @@ class PhoneLink {
     });
     this.socket = socket;
 
-    socket.on('connect', () => this.actualizar({ conectado: true, error: null }));
+    socket.on('connect', () => {
+      // Ver el comentario de salaCliente: el socket vivo ya lo demuestra.
+      marcarServidorVivo();
+      this.actualizar({ conectado: true, error: null });
+    });
     socket.on('disconnect', () => this.actualizar({ conectado: false }));
     socket.on('connect_error', (err: Error) =>
       this.actualizar({
