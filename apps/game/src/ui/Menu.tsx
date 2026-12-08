@@ -1132,6 +1132,18 @@ export function SettingsScreen({
           </div>
 
           <div className="ayuda-bloque">
+            <h4>La habilidad de tu piloto</h4>
+            <p>
+              Cada piloto tiene la suya y no se parecen: <b>Candy Rush</b> es un acelerón,{' '}
+              <b>Lunar Shield</b> es un escudo y <b>Solar Boost</b> hace las dos cosas. Se usa con{' '}
+              <kbd>Q</kbd> —o el botón del rayo en el móvil— y, mientras dura, el kart{' '}
+              <b>no resbala</b> aunque pises una mancha. Luego hay que esperar la recarga: lo que
+              falta se ve en la barra de tu habilidad, en el marcador. Elige piloto sabiendo cuál
+              te toca, porque en una carrera solo da para usarla unas pocas veces.
+            </p>
+          </div>
+
+          <div className="ayuda-bloque">
             <h4>Obstáculos de la pista</h4>
             <p>
               Son los dulces repartidos por el circuito. Tocarlos te frena y te descoloca. Hay dos
@@ -1203,6 +1215,12 @@ export function SettingsScreen({
               <span>Nitro</span>
               <span>
                 <kbd>Shift</kbd>
+              </span>
+            </div>
+            <div>
+              <span>Habilidad</span>
+              <span>
+                <kbd>Q</kbd>
               </span>
             </div>
             <div>

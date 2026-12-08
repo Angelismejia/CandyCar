@@ -67,6 +67,8 @@ export function createBotBrain(seed: number, difficulty: Difficulty): BotBrain {
       item: false,
       nitro: false,
       respawn: false,
+      // La habilidad de los bots la decide `race`, no este cerebro.
+      habilidad: false,
     },
   };
 }

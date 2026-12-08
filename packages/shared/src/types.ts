@@ -30,6 +30,8 @@ export interface InputState {
   item: boolean;
   nitro: boolean;
   respawn: boolean;
+  /** Habilidad especial del piloto. */
+  habilidad: boolean;
 }
 
 export const NEUTRAL_INPUT: InputState = {
@@ -40,6 +42,7 @@ export const NEUTRAL_INPUT: InputState = {
   item: false,
   nitro: false,
   respawn: false,
+  habilidad: false,
 };
 
 /** Una entrada numerada: el numero de secuencia es lo que permite reconciliar con el servidor. */
@@ -82,6 +85,16 @@ export interface VehicleState {
   shieldTime: number;
   /** Segundos con el agarre reducido (manchas de chocolate, hielo). */
   lowGripTime: number;
+  /**
+   * Segundos que queda de habilidad especial activa.
+   *
+   * Mientras corre, el kart no pierde agarre: cada piloto describe la suya
+   * como un momento de dominio, y resbalar en mitad de tu propia habilidad
+   * la convertiria en un castigo.
+   */
+  habilidadTime: number;
+  /** Segundos hasta poder volver a usarla. */
+  habilidadRecarga: number;
   /** Seconds of mint glaze covering the local driver's view. */
   screenSplatterTime: number;
   /** true mientras el kart vuela con el planeador desplegado. */

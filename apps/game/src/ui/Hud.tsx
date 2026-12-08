@@ -189,6 +189,27 @@ export function Hud({ snapshot, minimapPath, showFps }: HudProps): JSX.Element {
             </div>
           </>
         )}
+        {/*
+          Habilidad del piloto, dentro del velocímetro.
+
+          Aquí y no en una caja aparte: el velocímetro ya es la pila de «lo
+          que tengo ahora mismo» —velocidad, nitro, derrape—, y la habilidad
+          es otro recurso que se gasta y se recupera. Una caja nueva habría
+          que colocarla, y en esta pantalla cada esquina ya está ocupada.
+        */}
+        <div className={`hud-habilidad${s.habilidad.lista ? ' lista' : ''}${s.habilidad.activa ? ' activa' : ''}`}>
+          <div className="hud-etiqueta">
+            {s.habilidad.nombre}
+            <span>{s.habilidad.activa ? '¡YA!' : s.habilidad.lista ? 'Q' : ''}</span>
+          </div>
+          <div className="hud-barra hud-barra-habilidad">
+            <div
+              className="hud-barra-relleno"
+              style={{ width: `${(s.habilidad.activa ? 1 : s.habilidad.recarga) * 100}%` }}
+            />
+          </div>
+        </div>
+
         <div className="hud-etiqueta" style={{ marginTop: '0.3rem', opacity: 0.45 }}>
           {CAMERA_MODE_LABELS[s.cameraMode]} · C
         </div>

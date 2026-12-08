@@ -48,6 +48,9 @@ export function tieneTactil(): boolean {
 
 export function ControlesTactiles({ onCambio }: Props): JSX.Element {
   const estado = useRef<TouchInput>({ ...TOUCH_NEUTRO });
+  /** Las dos columnas de controles: cada una levanta la caja que tiene encima. */
+  const columnaIzq = useRef<HTMLDivElement | null>(null);
+  const columnaDer = useRef<HTMLDivElement | null>(null);
   const franja = useRef<HTMLDivElement | null>(null);
   const [volanteVisual, setVolanteVisual] = useState(0);
   const [pulsados, setPulsados] = useState<Record<string, boolean>>({});
@@ -55,6 +58,45 @@ export function ControlesTactiles({ onCambio }: Props): JSX.Element {
   const publicar = useCallback(() => {
     onCambio({ ...estado.current });
   }, [onCambio]);
+
+  /*
+    Cuanto alto ocupan los controles, medido y no escrito a mano.
+
+    El minimapa y el velocimetro se suben por encima de ellos usando
+    `--alto-controles-izq` y `--alto-controles-der`. Eran numeros fijos en la
+    hoja de estilos, y al anadir el boton de habilidad la columna derecha
+    crecio 40 px: el velocimetro se quedo pisado 96x36 px y nadie se entero,
+    porque el numero seguia diciendo lo de antes. Midiendolas, anadir o
+    quitar un boton ya no puede descuadrar nada.
+
+    Y se miden las DOS por separado, no solo la mas alta. Con una sola medida
+    —la derecha, que es la que manda— el minimapa subia los mismos 210 px que
+    el velocimetro, cuando debajo de el solo hay un volante de 54. En un movil
+    tumbado de 844x390 eso lo empujaba hasta arriba del todo y acababa tapando
+    la posicion y los tiempos: 55x30 px de uno y 34x53 px de otros, medidos.
+    Cada caja sube lo que tapa la columna que tiene debajo, y ya esta.
+  */
+  useEffect(() => {
+    const izq = columnaIzq.current;
+    const der = columnaDer.current;
+    if (!izq || !der) return undefined;
+    const carrera = der.closest<HTMLElement>('.carrera');
+    if (!carrera) return undefined;
+    const medir = (): void => {
+      // 10 px de aire entre los controles y lo que quede justo encima.
+      const alto = (el: HTMLElement): string =>
+        `${Math.ceil(el.getBoundingClientRect().height) + 10}px`;
+      // `setProperty` y no `setAttribute('style', ...)`: lo segundo borraria
+      // cualquier otro estilo en linea que lleve la pantalla de carrera.
+      carrera.style.setProperty('--alto-controles-izq', alto(izq));
+      carrera.style.setProperty('--alto-controles-der', alto(der));
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(izq);
+    observador.observe(der);
+    return () => observador.disconnect();
+  }, []);
 
   // Si el componente desaparece a media carrera (al pausar, por ejemplo) hay
   // que soltarlo todo: si no, el kart se queda acelerando solo.
@@ -137,7 +179,7 @@ export function ControlesTactiles({ onCambio }: Props): JSX.Element {
       </button>
 
       <div className="tactil" aria-label="Controles del juego">
-      <div className="tactil-izq">
+      <div className="tactil-izq" ref={columnaIzq}>
         <div
           ref={franja}
           className="tactil-volante"
@@ -172,7 +214,7 @@ export function ControlesTactiles({ onCambio }: Props): JSX.Element {
         </div>
       </div>
 
-      <div className="tactil-der">
+      <div className="tactil-der" ref={columnaDer}>
         {/*
           El freno pasa a este lado. Estaba pegado al volante, y como el
           volante se lleva con el pulgar izquierdo, frenar en una curva
@@ -191,6 +233,15 @@ export function ControlesTactiles({ onCambio }: Props): JSX.Element {
             </svg>
           </button>
         </div>
+
+        {/* Habilidad del piloto. Va encima del derrape y no entre los dos
+            pequenos: se usa a proposito y en momentos contados, no en cada
+            curva como el objeto. */}
+        <button {...boton('habilidad')} aria-label="Habilidad especial">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12z" />
+          </svg>
+        </button>
         <button {...boton('derrape')} aria-label="Derrapar">
           DERRAPE
         </button>

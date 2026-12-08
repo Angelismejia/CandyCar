@@ -20,6 +20,8 @@ export interface TouchInput {
   objeto: boolean;
   nitro: boolean;
   rescate: boolean;
+  /** Habilidad especial del piloto. */
+  habilidad: boolean;
   /** Volante continuo: -1 todo a la izquierda, 1 todo a la derecha, 0 recto. */
   volante: number;
 }
@@ -33,6 +35,7 @@ export const TOUCH_NEUTRO: TouchInput = {
   objeto: false,
   nitro: false,
   rescate: false,
+  habilidad: false,
   volante: 0,
 };
 
@@ -45,6 +48,7 @@ export interface KeyBindings {
   objeto: string[];
   nitro: string[];
   rescate: string[];
+  habilidad: string[];
   camara: string[];
   pausa: string[];
 }
@@ -58,6 +62,9 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   objeto: ['KeyE'],
   nitro: ['ShiftLeft', 'ShiftRight'],
   rescate: ['KeyR'],
+  // Q: a la izquierda del todo, lejos del resto y alcanzable con el menique
+  // sin soltar WASD.
+  habilidad: ['KeyQ'],
   camara: ['KeyC'],
   pausa: ['Escape'],
 };
@@ -193,6 +200,7 @@ export class InputManager {
     if (this.externalInput && performance.now() - this.externalStamp < 600) {
       Object.assign(s, this.externalInput);
       s.respawn = this.externalInput.respawn || this.anyPressed(this.bindings.rescate);
+      s.habilidad = this.externalInput.habilidad || this.anyPressed(this.bindings.habilidad);
       return s;
     }
 
@@ -231,6 +239,7 @@ export class InputManager {
     s.item = (pad?.item ?? false) || this.anyPressed(this.bindings.objeto) || t.objeto;
     s.nitro = (pad?.nitro ?? false) || this.anyPressed(this.bindings.nitro) || t.nitro;
     s.respawn = this.anyPressed(this.bindings.rescate) || t.rescate;
+    s.habilidad = this.anyPressed(this.bindings.habilidad) || t.habilidad;
 
     return s;
   }

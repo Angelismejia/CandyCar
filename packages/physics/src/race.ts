@@ -110,7 +110,8 @@ export type RaceEventType =
   | 'golpe'
   | 'escudo-roto'
   | 'planeador'
-  | 'obstaculo-golpe';
+  | 'obstaculo-golpe'
+  | 'habilidad';
 
 export interface RaceEvent {
   type: RaceEventType;
@@ -474,9 +475,68 @@ export class RaceSimulation {
       if (racer.item && racer.input.item && racer.itemCooldown <= 0) {
         this.usarObjeto(racer, ahora);
       }
+
+      // --- Habilidad especial del piloto -------------------------------
+      if (
+        racer.input.habilidad &&
+        racer.sim.state.habilidadRecarga <= 0 &&
+        racer.sim.state.habilidadTime <= 0
+      ) {
+        this.usarHabilidad(racer);
+      }
     }
 
     this.peligros = this.peligros.filter((p) => p.muereEn > ahora);
+  }
+
+  /**
+   * Activa la habilidad especial del piloto.
+   *
+   * Cada personaje anunciaba la suya en su ficha —nombre, descripcion,
+   * duracion y recarga— y no hacia nada: era el hueco mas grande que le
+   * quedaba al juego, y el que mas promete al leerlo.
+   *
+   * Cada una se arma con lo que ya sabe hacer el motor, en vez de inventar
+   * fisica nueva: asi no se pone en riesgo el determinismo, que es lo que
+   * permite que servidor y cliente simulen igual.
+   */
+  private usarHabilidad(racer: SimRacer): void {
+    const def = getCharacter(racer.setup.characterId).ability;
+    const sim = racer.sim;
+
+    switch (racer.setup.characterId) {
+      case 'mandy':
+        // «Derrape mejorado y mini-turbo instantaneo»: se regala la carga.
+        applyBoost(sim, def.duration);
+        sim.state.driftCharge = 1;
+        break;
+
+      case 'caily':
+        // «Agarre perfecto»: ademas del impulso, se limpia lo que resbale.
+        applyBoost(sim, def.duration);
+        sim.state.lowGripTime = 0;
+        break;
+
+      case 'luna':
+        // «Escudo lunar»: solo protege, no corre mas.
+        applyShield(sim, def.duration);
+        break;
+
+      case 'sol':
+        // «Velocidad y proteccion a la vez».
+        applyBoost(sim, def.duration);
+        applyShield(sim, def.duration);
+        break;
+
+      default:
+        // Candy y Andy: impulso puro.
+        applyBoost(sim, def.duration);
+        break;
+    }
+
+    sim.state.habilidadTime = def.duration;
+    sim.state.habilidadRecarga = def.cooldown;
+    this.events.push({ type: 'habilidad', racerId: racer.setup.id });
   }
 
   /** Aplica el efecto del objeto que lleva este corredor. */

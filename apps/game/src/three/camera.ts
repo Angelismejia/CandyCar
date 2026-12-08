@@ -63,8 +63,24 @@ export class ChaseCamera {
     this.shake = Math.min(1.2, this.shake + amount);
   }
 
+  /**
+   * Cuanto hay que compensar por la forma de la pantalla. 0 = nada, 1 = todo.
+   *
+   * El angulo de vision de una camara en perspectiva es VERTICAL: el
+   * horizontal sale de multiplicarlo por la proporcion. En un movil en
+   * vertical, con una pantalla de 390x844, esa proporcion es 0,46, asi que lo
+   * que se ve a lo ancho se reduce a la mitad larga y el kart acaba tapando
+   * la pista. En horizontal o en un monitor no pasa, porque sobra ancho.
+   *
+   * Se corrige alejando y subiendo la camara y abriendo el angulo, que es
+   * mirar la pista mas desde arriba y desde mas lejos.
+   */
+  private estrechez = 0;
+
   resize(aspect: number): void {
     this.camera.aspect = aspect;
+    // De 1 a 0 entre una pantalla muy alta (0,6) y una normal (1,5).
+    this.estrechez = clamp((1.5 - aspect) / 0.9, 0, 1);
     this.camera.updateProjectionMatrix();
   }
 
@@ -117,9 +133,10 @@ export class ChaseCamera {
         break;
       }
       default: {
-        // Persecucion: mas lejos y mas baja cuanto mas rapido vas.
-        const distance = 8.2 + speedRatio * 2.6;
-        const height = 3.5 + speedRatio * 0.5;
+        // Persecucion: mas lejos y mas baja cuanto mas rapido vas. Y mas
+        // lejos todavia en una pantalla alta y estrecha; ver `estrechez`.
+        const distance = (8.2 + speedRatio * 2.6) * (1 + 0.42 * this.estrechez);
+        const height = (3.5 + speedRatio * 0.5) * (1 + 0.3 * this.estrechez);
         // Al derrapar la camara se queda un poco "por detras" del giro, lo que
         // hace que el derrape se vea espectacular.
         const driftOffset = state.drifting ? -Math.sign(state.steerAngle) * 1.8 : 0;
@@ -130,7 +147,7 @@ export class ChaseCamera {
           fwd.clone().multiplyScalar(9 + speedRatio * 5),
         );
         smoothing = 0.0009;
-        fov = BASE_FOV + speedRatio * 14 + (state.boostTime > 0 ? 6 : 0);
+        fov = BASE_FOV + speedRatio * 14 + (state.boostTime > 0 ? 6 : 0) + 9 * this.estrechez;
         break;
       }
     }

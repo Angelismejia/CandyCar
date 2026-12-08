@@ -397,5 +397,6 @@ function vacia(): InputState {
     item: false,
     nitro: false,
     respawn: false,
+    habilidad: false,
   };
 }

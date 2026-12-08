@@ -14,7 +14,7 @@ verdad. Sin adornos.
 | 1 | Fundación jugable: física, 6 mundos, 6 pilotos, IA, HUD | ✅ Completado |
 | 2 | El móvil como volante inalámbrico | ✅ Completado |
 | 3 | Multijugador online con servidor autoritativo | ✅ Completado |
-| 4 | Objetos, campeonato, contrarreloj, entrenamiento ✅ · habilidades y garage ❌ | 🟡 Parcial |
+| 4 | Objetos, campeonato, contrarreloj, entrenamiento y habilidades ✅ · garage ❌ | 🟡 Parcial |
 | 5 | Pantalla partida y modo fiesta ✅ · audio empezado · calidad gráfica ❌ | 🟡 Parcial |
 
 Arranque rápido: `npm install && npm run dev:game` → http://localhost:5273/
@@ -135,7 +135,7 @@ para la muesca del iPhone.
 
 | Hito | Qué falta |
 | --- | --- |
-| **4** | Habilidades especiales de los personajes, garage y tienda. Campeonato, contrarreloj y entrenamiento ya están hechos |
+| **4** | Garage y tienda. Campeonato, contrarreloj, entrenamiento y las habilidades especiales ya están hechos |
 | **5** | Presets de calidad gráfica y más efectos de sonido. La pantalla partida y el modo fiesta ya están: hasta 4 móviles en un monitor |
 
 Detalles menores:
@@ -157,12 +157,15 @@ Detalles menores:
 
 ```
 ✓ packages/shared/test/orientation.test.ts  (21 tests)
-✓ apps/server/test/pairing.test.ts          (22 tests)
+✓ apps/server/test/pairing.test.ts          (26 tests)
+✓ apps/server/test/cuentas.test.ts          ( 1 test )
 ✓ packages/physics/test/race.test.ts        (23 tests)
-✓ packages/physics/test/items.test.ts       (18 tests)
+✓ packages/physics/test/items.test.ts       (19 tests)
+✓ packages/physics/test/obstacles.test.ts   ( 4 tests)
+✓ packages/physics/test/abilities.test.ts   ( 5 tests)
 
-Test Files  4 passed (4)
-     Tests  84 passed (84)
+Test Files  7 passed (7)
+     Tests  99 passed (99)
 ```
 
 Lo más relevante:

@@ -908,6 +908,7 @@ function sanearEntradaJuego(raw: unknown): InputState {
     item: o.item === true,
     nitro: o.nitro === true,
     respawn: o.respawn === true,
+    habilidad: o.habilidad === true,
   };
 }
 

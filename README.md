@@ -8,7 +8,7 @@
 Física propia, multijugador con servidor autoritativo y tu teléfono como volante.
 
 [![CI](https://github.com/Angelismejia/CandyCar-/actions/workflows/ci.yml/badge.svg)](https://github.com/Angelismejia/CandyCar-/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-94%20✓-brightgreen)
+![Tests](https://img.shields.io/badge/tests-99%20✓-brightgreen)
 ![TypeScript](https://img.shields.io/badge/TypeScript-estricto-3178c6)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-blue)
 
@@ -44,7 +44,7 @@ Abre **[candy-car-39eec.web.app](https://candy-car-39eec.web.app)** y conduce co
 | | |
 |---|---|
 | **23.000 líneas** de TypeScript estricto | en 81 archivos. Ni un `any`, ni un `@ts-ignore` |
-| **94 tests** | sobre física, objetos, obstáculos, emparejado y cuentas |
+| **99 tests** | sobre física, habilidades, objetos, obstáculos, emparejado y cuentas |
 | **5 paquetes** | 3 aplicaciones y 2 librerías, en un monorepo con workspaces |
 | **0,26 s** para abrir, **848 KB** de JavaScript | bajados desde 2.632 KB, midiendo en el navegador |
 | **6 mundos · 6 pilotos · 7 objetos** | y hasta 8 corredores por sala |
@@ -57,7 +57,8 @@ Abre **[candy-car-39eec.web.app](https://candy-car-39eec.web.app)** y conduce co
 |---|---|
 | 🏁 **6 mundos** | Reino de Caramelo · Paraíso Caribeño · Ciudad Neón · Montañas de Helado · Volcán de Chocolate · Ruta Galaxia |
 | 🎮 **5 modos** | Carrera rápida · Campeonato por puntos · Contrarreloj con fantasma · Conducción libre · Entrenamiento guiado |
-| 🏎️ **6 pilotos** | Cada uno con su kart y su manejo |
+| 🏎️ **6 pilotos** | Cada uno con su kart, su manejo y su habilidad especial |
+| ⚡ **Habilidad por piloto** | Candy Rush, Purple Drift, Thunder Turbo, Aqua Dash, Lunar Shield y Solar Boost. Cada una con su duración y su recarga, con la tecla `Q` o su botón en el móvil |
 | 💨 **Derrape con carga** | Aguanta el derrape y suelta para el mini-turbo |
 | ✈️ **Planeador** | Rampas que te lanzan y planeas hasta caer |
 | 🎁 **7 objetos** | Repartidos según tu posición: quien va último recibe ataque, quien va primero defensa |
@@ -109,7 +110,7 @@ corrige cuando llega la respuesta del servidor.
 
 ## Cómo está probado
 
-Los 94 tests cubren lo que se rompe en silencio:
+Los 99 tests cubren lo que se rompe en silencio:
 
 | Qué mide | Tests | Por qué ahí |
 |---|---|---|
@@ -118,6 +119,7 @@ Los 94 tests cubren lo que se rompe en silencio:
 | Emparejado del móvil | 26 | Códigos, tokens de reconexión y límite de peticiones |
 | Orientación del teléfono | 21 | Convertir los sensores en giro, con el móvil en cualquier postura |
 | Obstáculos | 4 | Que en los seis mundos siempre quede hueco para pasar y ninguno caiga sobre una caja de objeto |
+| Habilidades | 5 | Que se disparen, que la recarga se respete y que usarlas no rompa el determinismo |
 | Cuentas | 1 | Alta, acceso, contraseña incorrecta y sesión recuperada |
 
 Y lo que un test no alcanza —lo que se ve— **se mide en un navegador de
@@ -155,7 +157,7 @@ verdad**, no a ojo. De ahí salieron varios de los fallos corregidos:
 ### Publicar
 
 No hay que hacer nada a mano: **al subir a `main`, se publica solo.** El robot
-de GitHub comprueba tipos, pasa los 93 tests y compila; si algo falla, **no
+de GitHub comprueba tipos, pasa los 99 tests y compila; si algo falla, **no
 publica nada** y se queda la versión anterior funcionando.
 
 Hace falta un único secreto en GitHub (*Settings → Secrets and variables →
@@ -241,8 +243,8 @@ Abre el juego en el navegador del teléfono y empieza una carrera: los controles
 táctiles aparecen solos. No hace falta emparejar nada ni escanear un QR.
 
 Están repartidos por pulgares. **Izquierdo:** la franja **Volante**, y nada
-más, para poder girar sin soltar. **Derecho:** **Gas**, **Derrape**, **Freno**
-y **Objeto**. Arriba a la derecha, lejos de los dos, el botón de **pausa** y el
+más, para poder girar sin soltar. **Derecho:** **Gas**, **Derrape**, la
+**habilidad** del piloto, **Freno** y **Objeto**. Arriba a la derecha, lejos de los dos, el botón de **pausa** y el
 de **volver a la pista** (↺): ese teletransporta, así que está donde hay que ir
 a buscarlo y no donde se roza en una curva.
 
@@ -279,7 +281,7 @@ poder clonar el repositorio y programar.
 |---|---|
 | `npm run dev` | Juego + servidor en modo desarrollo |
 | `npm run movil` | Igual, pero con `https` para los sensores del teléfono |
-| `npm test` | Los 93 tests |
+| `npm test` | Los 99 tests |
 | `npm run typecheck` | Comprobar tipos de los cinco proyectos (las 3 apps y los 2 paquetes) |
 | `npm run build:clientes` | Compilar juego y volante |
 | `npm run build:hosting` | Dejar todo listo en `dist-hosting/` |
@@ -295,9 +297,6 @@ poder clonar el repositorio y programar.
 El juego está completo de jugar: seis mundos, cinco modos, multijugador online,
 modo fiesta y las cuentas con amigos y chat. Lo que queda, dicho sin rodeos:
 
-- **Las habilidades especiales de cada piloto.** Cada personaje anuncia la suya
-  en su ficha —nombre, duración y recarga— y hoy no hace nada en la física. Es
-  lo que más promete y menos cumple.
 - **El garaje y la tienda.** Es lo único para lo que servirían las monedas que
   ya se recogen en carrera.
 - **Más efectos de sonido.** Hay música y golpes contra obstáculos; el motor,

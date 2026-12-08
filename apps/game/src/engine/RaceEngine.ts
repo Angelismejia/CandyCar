@@ -92,6 +92,8 @@ export interface HudSnapshot {
   coins: number;
   /** true mientras el escudo esté activo. */
   shield: boolean;
+  /** Habilidad del piloto: cómo se llama y si se puede usar ya. */
+  habilidad: { nombre: string; lista: boolean; activa: boolean; recarga: number };
   /**
    * Modo fiesta: lo justo de cada jugador local, en orden de vista.
    *
@@ -913,6 +915,21 @@ export class RaceEngine {
       item: player.item,
       coins: player.coins,
       shield: st.shieldTime > 0,
+      habilidad: {
+        nombre: getCharacter(this.options.playerCharacter).ability.name,
+        lista: st.habilidadRecarga <= 0 && st.habilidadTime <= 0,
+        activa: st.habilidadTime > 0,
+        // 0..1 de recarga consumida, para pintar la barra llenándose.
+        recarga: Math.max(
+          0,
+          Math.min(
+            1,
+            1 -
+              st.habilidadRecarga /
+                Math.max(1, getCharacter(this.options.playerCharacter).ability.cooldown),
+          ),
+        ),
+      },
       standings,
       blips,
       fps: this.fps,

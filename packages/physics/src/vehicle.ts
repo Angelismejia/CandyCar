@@ -61,6 +61,8 @@ export function createVehicleState(x: number, y: number, z: number, yaw: number)
     spinOutTime: 0,
     shieldTime: 0,
     lowGripTime: 0,
+    habilidadTime: 0,
+    habilidadRecarga: 0,
     screenSplatterTime: 0,
     gliding: false,
   };
@@ -142,6 +144,8 @@ export function stepVehicle(sim: VehicleSim, input: InputState, ctx: StepContext
   const controllable = st.spinOutTime <= 0;
   if (st.shieldTime > 0) st.shieldTime = Math.max(0, st.shieldTime - dt);
   if (st.lowGripTime > 0) st.lowGripTime = Math.max(0, st.lowGripTime - dt);
+  if (st.habilidadTime > 0) st.habilidadTime = Math.max(0, st.habilidadTime - dt);
+  if (st.habilidadRecarga > 0) st.habilidadRecarga = Math.max(0, st.habilidadRecarga - dt);
   if (st.screenSplatterTime > 0) {
     st.screenSplatterTime = Math.max(0, st.screenSplatterTime - dt);
   }
@@ -395,6 +399,7 @@ export function respawnVehicle(sim: VehicleSim, track: TrackGeometry, atDistance
   st.boostTime = 0;
   st.spinOutTime = 0;
   st.lowGripTime = 0;
+  st.habilidadTime = 0;
   st.gliding = false;
   st.airborne = false;
   st.offRoad = false;
@@ -450,6 +455,15 @@ export function applySpinOut(
 
 /** Reduce el agarre durante unos segundos (mancha, hielo). */
 export function applyLowGrip(sim: VehicleSim, seconds: number): void {
+  /*
+    La habilidad especial protege del resbalon.
+
+    Cada piloto describe la suya como un momento de dominio —«agarre
+    perfecto», «derrape mejorado», «llamarada»—, asi que pisar una mancha
+    justo entonces y salir dando bandazos la convertiria en un castigo. Dura
+    poco y tiene recarga larga: no desequilibra nada.
+  */
+  if (sim.state.habilidadTime > 0) return;
   sim.state.lowGripTime = Math.max(sim.state.lowGripTime, seconds);
 }
 
