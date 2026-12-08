@@ -550,7 +550,19 @@ function buildFalling(count: number, color: string, size: number): THREE.Points 
   return points;
 }
 
-export function buildEnvironment(scene: THREE.Scene, track: TrackGeometry): EnvironmentHandle {
+/** Lo que el preset de calidad decide sobre el decorado. */
+export interface AjustesEntorno {
+  /** Lado del mapa de sombras. 0 = el sol no proyecta sombra. */
+  sombras: number;
+  /** Fraccion del decorado que se coloca, de 0 a 1. */
+  decorado: number;
+}
+
+export function buildEnvironment(
+  scene: THREE.Scene,
+  track: TrackGeometry,
+  ajustes: AjustesEntorno = { sombras: 2048, decorado: 1 },
+): EnvironmentHandle {
   const def = track.def;
   const amb = def.ambience;
   const disposables: { dispose: () => void }[] = [];
@@ -589,8 +601,10 @@ export function buildEnvironment(scene: THREE.Scene, track: TrackGeometry): Envi
   );
   const sun = place(new THREE.DirectionalLight(amb.sunColor, amb.sunIntensity));
   sun.position.set(220, 320, 160);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  // En el preset bajo el sol no proyecta: es el recorte mas grande que hay.
+  sun.castShadow = ajustes.sombras > 0;
+  const ladoSombra = Math.max(256, ajustes.sombras || 256);
+  sun.shadow.mapSize.set(ladoSombra, ladoSombra);
   sun.shadow.camera.near = 10;
   sun.shadow.camera.far = 900;
   const shadowSpan = 260;
@@ -624,8 +638,19 @@ export function buildEnvironment(scene: THREE.Scene, track: TrackGeometry): Envi
   const dummy = new THREE.Object3D();
   const scales: number[] = [];
 
-  for (let i = 0; i < spec.count; i++) {
-    const distance = (i / spec.count) * track.length + random() * 12;
+  /*
+    Cuantos adornos se colocan de verdad.
+
+    Se reparten igual de espaciados por el circuito, no se quitan de un
+    tramo: la distancia entre uno y otro sale de dividir la vuelta entre
+    `cuantos`, asi que bajar la densidad deja el mundo mas suelto pero
+    igual de poblado en todas partes. Nunca por debajo de 40, porque un
+    circuito pelado parece roto y no «de calidad baja».
+  */
+  const cuantos = Math.max(40, Math.round(spec.count * Math.max(0, Math.min(1, ajustes.decorado))));
+
+  for (let i = 0; i < cuantos; i++) {
+    const distance = (i / cuantos) * track.length + random() * 12;
     const side = random() < 0.5 ? -1 : 1;
     const [minLat, maxLat] = spec.lateralRange;
     const lateral = side * (track.halfWidth + minLat + random() * (maxLat - minLat));

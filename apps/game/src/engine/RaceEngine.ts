@@ -35,6 +35,7 @@ import { InputManager, type TouchInput } from '../input/localInput.js';
 import type { CarreraOnline, CorredorOnline } from '../net/carreraOnline.js';
 import type { LapGhost } from '../util.js';
 import { SonidoCarrera } from './sonido.js';
+import { PRESETS, type Calidad } from './calidad.js';
 
 export interface MinimapPoint {
   x: number;
@@ -141,7 +142,7 @@ export interface RaceEngineOptions {
   /** Fantasma local de la mejor vuelta, usado por contrarreloj. */
   ghost?: LapGhost | null;
   /** Nivel de detalle del render local. */
-  quality?: 'bajo' | 'medio' | 'alto';
+  quality?: Calidad;
   sfxVolume?: number;
   /**
    * Carrera online ya montada. Si viene, el motor no simula nada por su
@@ -233,7 +234,8 @@ export class RaceEngine {
   private entradasMando = new Map<string, TouchInput | null>();
   private trackVisual: TrackVisual;
   private environment: EnvironmentHandle;
-  private particles = new ParticleSystem();
+  /** Su tope depende del preset de calidad, asi que se crea en el constructor. */
+  private readonly particles: ParticleSystem;
   private pickups: PickupsVisual;
   private obstacles: ObstaclesVisual;
   private speedLines = new SpeedLines();
@@ -322,14 +324,18 @@ export class RaceEngine {
     });
 
     // --- Render ----------------------------------------------------------
-    const quality = options.quality ?? 'alto';
+    const quality: Calidad = options.quality ?? 'alto';
+    // Todo lo que cambia la calidad sale de aqui: la tabla esta en
+    // `calidad.ts` y lleva los numeros medidos al lado.
+    const preset = PRESETS[quality];
+    this.particles = new ParticleSystem(preset.particulas);
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: quality === 'alto',
+      antialias: preset.antialias,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'bajo' ? 1 : quality === 'medio' ? 1.5 : 2));
-    this.renderer.shadowMap.enabled = quality !== 'bajo';
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, preset.pixelRatio));
+    this.renderer.shadowMap.enabled = preset.sombras > 0;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -346,7 +352,10 @@ export class RaceEngine {
 
     this.trackVisual = buildTrackVisual(track);
     this.scene.add(this.trackVisual.group);
-    this.environment = buildEnvironment(this.scene, track);
+    this.environment = buildEnvironment(this.scene, track, {
+      sombras: preset.sombras,
+      decorado: preset.decorado,
+    });
     this.scene.add(this.particles.points);
 
     // Cajas de objeto, monedas y obstáculos.

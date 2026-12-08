@@ -15,7 +15,7 @@ verdad. Sin adornos.
 | 2 | El móvil como volante inalámbrico | ✅ Completado |
 | 3 | Multijugador online con servidor autoritativo | ✅ Completado |
 | 4 | Objetos, campeonato, contrarreloj, entrenamiento, habilidades y garaje ✅ | ✅ Completado |
-| 5 | Pantalla partida, modo fiesta y audio ✅ · afinar calidad gráfica ❌ | 🟡 Parcial |
+| 5 | Pantalla partida, modo fiesta, audio y calidad gráfica ✅ | ✅ Completado |
 
 Arranque rápido: `npm install && npm run dev:game` → http://localhost:5273/
 Con el móvil: `npm run movil` → https://localhost:8787/
@@ -136,12 +136,13 @@ para la muesca del iPhone.
 | Hito | Qué falta |
 | --- | --- |
 | **4** | Nada: objetos, campeonato, contrarreloj, entrenamiento, habilidades y garaje están hechos |
-| **5** | Afinar los presets de calidad gráfica. Pantalla partida, modo fiesta y efectos de sonido ya están |
+| **5** | Nada: pantalla partida, modo fiesta, efectos de sonido y presets de calidad están hechos |
 
 Detalles menores:
-- La calidad gráfica sí cambia el render: ajusta el suavizado de bordes, la
-  resolución a la que se dibuja y si hay sombras. Lo que falta es afinar los
-  presets, no conectarlos.
+- Los tres presets de calidad viven en `apps/game/src/engine/calidad.ts` y
+  mueven suavizado, resolución, tamaño del mapa de sombras, densidad del
+  decorado y tope de partículas. El que se usa la primera vez depende del
+  aparato: un móvil no arranca en «alto».
 - Los efectos se sintetizan con `AudioContext` en `apps/game/src/engine/sonido.ts`:
   motor continuo que sigue a las revoluciones, derrape, objetos, turbo,
   habilidad, cuenta atrás y meta. No se descarga ningún fichero de audio.
@@ -165,7 +166,7 @@ Detalles menores:
 ✓ packages/physics/test/abilities.test.ts   ( 5 tests)
 
 Test Files  7 passed (7)
-     Tests  100 passed (100)
+     Tests  110 passed (110)
 ```
 
 Lo más relevante:

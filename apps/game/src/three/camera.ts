@@ -88,7 +88,8 @@ export class ChaseCamera {
    * Se corrige alejando y subiendo la camara y abriendo el angulo: es mirar
    * la pista desde mas lejos y mas desde arriba.
    */
-  private lejania = 0;
+  private estrecha = 0;
+  private pequena = 0;
 
   resize(ancho: number, alto: number): void {
     const aspect = ancho / Math.max(alto, 1);
@@ -101,9 +102,28 @@ export class ChaseCamera {
     // un movil tumbado da 390 y entra con 0,77.
     const pequena = clamp((560 - Math.min(ancho, alto)) / 220, 0, 1);
 
-    // El mayor de los dos, no la suma: en un movil en vertical se cumplen
-    // los dos a la vez y sumarlos mandaria la camara a tomar viento.
-    this.lejania = Math.max(estrecha, pequena);
+    /*
+      Se guardan por separado, y NO se mezclan en un solo numero.
+
+      Mezclarlos fue un error que se vio en cuanto alguien lo miro en un
+      telefono de verdad. Son dos problemas distintos y piden cosas
+      distintas:
+
+      - Pantalla estrecha (vertical): falta campo a lo ancho. Se arregla
+        abriendo el angulo, porque el horizontal sale del vertical por la
+        proporcion y ahi la proporcion juega en contra.
+
+      - Pantalla pequena (horizontal de movil): campo sobra, lo que falta
+        es tamano. Se arregla alejando la camara, y abriendo el angulo se
+        EMPEORA: con proporcion 2,16 un angulo vertical de 75 grados da
+        118 horizontales, y a esa apertura los karts de los lados salen
+        estirados y el suelo se come el encuadre.
+
+      Con un solo numero, la correccion pensada para vertical se aplicaba
+      tal cual en horizontal. De ahi el angulo imposible.
+    */
+    this.estrecha = estrecha;
+    this.pequena = pequena;
     this.camera.updateProjectionMatrix();
   }
 
@@ -156,10 +176,18 @@ export class ChaseCamera {
         break;
       }
       default: {
-        // Persecucion: mas lejos y mas baja cuanto mas rapido vas. Y mas
-        // lejos todavia en una pantalla pequena o estrecha; ver `lejania`.
-        const distance = (8.2 + speedRatio * 2.6) * (1 + 0.55 * this.lejania);
-        const height = (3.5 + speedRatio * 0.5) * (1 + 0.4 * this.lejania);
+        /*
+          Persecucion: mas lejos y mas baja cuanto mas rapido vas.
+
+          Encima, dos correcciones por pantalla que se suman en la
+          distancia pero no en lo demas. La de estrechez sube tambien la
+          camara, porque en vertical el kart tapa la pista y hay que
+          mirarla un poco desde arriba. La de pantalla pequena solo aleja:
+          ahi se ve la pista de sobra, lo que no se ve es de lejos.
+        */
+        const alejar = 1 + 0.42 * this.estrecha + 0.3 * this.pequena;
+        const distance = (8.2 + speedRatio * 2.6) * alejar;
+        const height = (3.5 + speedRatio * 0.5) * (1 + 0.3 * this.estrecha);
         // Al derrapar la camara se queda un poco "por detras" del giro, lo que
         // hace que el derrape se vea espectacular.
         const driftOffset = state.drifting ? -Math.sign(state.steerAngle) * 1.8 : 0;
@@ -170,7 +198,9 @@ export class ChaseCamera {
           fwd.clone().multiplyScalar(9 + speedRatio * 5),
         );
         smoothing = 0.0009;
-        fov = BASE_FOV + speedRatio * 14 + (state.boostTime > 0 ? 6 : 0) + 10 * this.lejania;
+        // El angulo solo se abre por estrechez. Ver `resize`: abrirlo en
+        // una pantalla ancha es lo que deformaba la imagen.
+        fov = BASE_FOV + speedRatio * 14 + (state.boostTime > 0 ? 6 : 0) + 9 * this.estrecha;
         break;
       }
     }

@@ -1,5 +1,6 @@
 /** Utilidades de formato y progresion guardada en el navegador. */
 
+import { calidadRecomendada, pistasDeEsteAparato } from './engine/calidad.js';
 import {
   CHARACTERS,
   PROGRESSION_SCHEMA_VERSION,
@@ -302,11 +303,23 @@ export const DEFAULT_SETTINGS: Settings = {
   avatar: null,
 };
 
+/**
+ * Los ajustes de quien abre el juego por primera vez.
+ *
+ * La calidad grafica no es fija: `alto` para todo el mundo significaba que
+ * un telefono de gama media arrancaba pidiendo resolucion doble, suavizado
+ * y sombras de 2048. Se mira la maquina y se elige; a partir de ahi manda
+ * lo que el jugador ponga en Configuracion, porque lo guardado pisa a esto.
+ */
+export function defaultSettings(): Settings {
+  return { ...DEFAULT_SETTINGS, quality: calidadRecomendada(pistasDeEsteAparato()) };
+}
+
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    const s = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+    if (!raw) return defaultSettings();
+    const s = { ...defaultSettings(), ...(JSON.parse(raw) as Partial<Settings>) };
 
     /*
       Si el color guardado ya no se puede usar, se vuelve al de serie.
@@ -322,7 +335,7 @@ export function loadSettings(): Settings {
     }
     return s;
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return defaultSettings();
   }
 }
 

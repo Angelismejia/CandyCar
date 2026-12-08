@@ -233,19 +233,26 @@ export function Hud({ snapshot, minimapPath, showFps }: HudProps): JSX.Element {
         </div>
         {s.item && <div className="objeto-pista">Pulsa E</div>}
         {s.shield && <div className="objeto-escudo">Escudo activo</div>}
-        {/*
-          Las monedas de esta carrera.
+      </div>
 
-          La caja se llamaba «Objeto y monedas» desde el principio y las
-          monedas no estaban: no se ganaban en ningun sitio y no se
-          ensenaban en ninguno. Van aqui, debajo del objeto, porque son las
-          otras dos cosas que se recogen de la pista y porque esta esquina
-          ya esta medida y no descoloca nada.
-        */}
-        <div className="hud-monedas" title="Monedas de esta carrera">
-          <span aria-hidden="true">🍬</span>
-          <b>{s.coins}</b>
-        </div>
+      {/*
+        Las monedas de esta carrera, en su propia chapa debajo de «Vuelta».
+
+        Estuvieron un rato DENTRO de la caja del objeto, que es donde
+        parecian pertenecer. Fue un error: esa caja vive en la esquina de
+        arriba a la derecha, que en un movil tumbado es la mas disputada de
+        la pantalla —ahi estan tambien el boton de pausa, el de volver a la
+        pista y el velocimetro, que ademas sube para no quedar debajo de los
+        controles—. Al crecer 20 px, la caja empezo a pisarse con el
+        velocimetro y el contador quedaba medio tapado.
+
+        Debajo del contador de vueltas hay sitio libre en las tres
+        disposiciones, y encima es donde ya se mira para saber como va la
+        carrera.
+      */}
+      <div className="hud-monedas" title="Monedas de esta carrera">
+        <span aria-hidden="true">🍬</span>
+        <b>{s.coins}</b>
       </div>
 
       {/* Avisos */}

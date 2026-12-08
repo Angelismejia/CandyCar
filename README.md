@@ -8,7 +8,7 @@
 Física propia, multijugador con servidor autoritativo y tu teléfono como volante.
 
 [![CI](https://github.com/Angelismejia/CandyCar-/actions/workflows/ci.yml/badge.svg)](https://github.com/Angelismejia/CandyCar-/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-100%20✓-brightgreen)
+![Tests](https://img.shields.io/badge/tests-110%20✓-brightgreen)
 ![TypeScript](https://img.shields.io/badge/TypeScript-estricto-3178c6)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-blue)
 
@@ -44,7 +44,7 @@ Abre **[candy-car-39eec.web.app](https://candy-car-39eec.web.app)** y conduce co
 | | |
 |---|---|
 | **23.000 líneas** de TypeScript estricto | en 81 archivos. Ni un `any`, ni un `@ts-ignore` |
-| **100 tests** | sobre física, habilidades, objetos, monedas, obstáculos, emparejado y cuentas |
+| **110 tests** | sobre física, habilidades, objetos, monedas, obstáculos, calidad gráfica, emparejado y cuentas |
 | **5 paquetes** | 3 aplicaciones y 2 librerías, en un monorepo con workspaces |
 | **0,26 s** para abrir, **848 KB** de JavaScript | bajados desde 2.632 KB, midiendo en el navegador |
 | **6 mundos · 6 pilotos · 7 objetos** | y hasta 8 corredores por sala |
@@ -112,7 +112,7 @@ corrige cuando llega la respuesta del servidor.
 
 ## Cómo está probado
 
-Los 100 tests cubren lo que se rompe en silencio:
+Los 110 tests cubren lo que se rompe en silencio:
 
 | Qué mide | Tests | Por qué ahí |
 |---|---|---|
@@ -120,6 +120,7 @@ Los 100 tests cubren lo que se rompe en silencio:
 | Objetos y monedas | 20 | Reparto según la posición, escudos, trampas, que nadie lleve dos a la vez y que una carrera dé monedas de sobra para el garaje |
 | Emparejado del móvil | 26 | Códigos, tokens de reconexión y límite de peticiones |
 | Orientación del teléfono | 21 | Convertir los sensores en giro, con el móvil en cualquier postura |
+| Calidad gráfica | 10 | Que los tres presets vayan de menos a más de verdad y que a un móvil no le toque el preset alto |
 | Obstáculos | 4 | Que en los seis mundos siempre quede hueco para pasar y ninguno caiga sobre una caja de objeto |
 | Habilidades | 5 | Que se disparen, que la recarga se respete y que usarlas no rompa el determinismo |
 | Cuentas | 1 | Alta, acceso, contraseña incorrecta y sesión recuperada |
@@ -159,7 +160,7 @@ verdad**, no a ojo. De ahí salieron varios de los fallos corregidos:
 ### Publicar
 
 No hay que hacer nada a mano: **al subir a `main`, se publica solo.** El robot
-de GitHub comprueba tipos, pasa los 100 tests y compila; si algo falla, **no
+de GitHub comprueba tipos, pasa los 110 tests y compila; si algo falla, **no
 publica nada** y se queda la versión anterior funcionando.
 
 Hace falta un único secreto en GitHub (*Settings → Secrets and variables →
@@ -283,7 +284,7 @@ poder clonar el repositorio y programar.
 |---|---|
 | `npm run dev` | Juego + servidor en modo desarrollo |
 | `npm run movil` | Igual, pero con `https` para los sensores del teléfono |
-| `npm test` | Los 100 tests |
+| `npm test` | Los 110 tests |
 | `npm run typecheck` | Comprobar tipos de los cinco proyectos (las 3 apps y los 2 paquetes) |
 | `npm run build:clientes` | Compilar juego y volante |
 | `npm run build:hosting` | Dejar todo listo en `dist-hosting/` |
@@ -300,10 +301,6 @@ El juego está completo de jugar: seis mundos, cinco modos, multijugador
 online, modo fiesta, habilidades, garaje y las cuentas con amigos y chat. Lo
 que queda, dicho sin rodeos:
 
-- **Afinar los presets de calidad gráfica.** Los tres ya cambian el render de
-  verdad —suavizado de bordes, resolución y sombras—, pero las diferencias
-  entre «medio» y «alto» se notan poco y están puestas a ojo, no medidas en
-  un móvil lento.
 - **Que las estadísticas las escriba el servidor.** Hoy las guarda el
   navegador, así que un jugador decidido puede editarse las victorias y las
   monedas. Las reglas de Firestore frenan lo fácil; lo completo es moverlo al

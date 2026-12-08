@@ -14,6 +14,13 @@ import * as THREE from 'three';
 
 const MAX_PARTICLES = 1400;
 
+/*
+  El tope real sale de multiplicar el de arriba por la fraccion que diga el
+  preset de calidad. Se reserva memoria para el tope recortado y no para el
+  grande: los buffers se recorren enteros en cada fotograma, asi que un tope
+  mas bajo no solo ocupa menos, tambien cuesta menos por fotograma.
+*/
+
 interface Particle {
   life: number;
   maxLife: number;
@@ -54,12 +61,17 @@ export class ParticleSystem {
   private material: THREE.PointsMaterial;
   private geometry: THREE.BufferGeometry;
 
-  constructor() {
-    this.positions = new Float32Array(MAX_PARTICLES * 3);
-    this.colors = new Float32Array(MAX_PARTICLES * 3);
-    this.sizes = new Float32Array(MAX_PARTICLES);
+  private readonly max: number;
 
-    for (let i = 0; i < MAX_PARTICLES; i++) {
+  constructor(fraccion = 1) {
+    // Nunca por debajo de 200: sin un minimo, un golpe no se ve y el juego
+    // parece que no responde, que es peor que ir a menos fotogramas.
+    this.max = Math.max(200, Math.round(MAX_PARTICLES * Math.max(0, Math.min(1, fraccion))));
+    this.positions = new Float32Array(this.max * 3);
+    this.colors = new Float32Array(this.max * 3);
+    this.sizes = new Float32Array(this.max);
+
+    for (let i = 0; i < this.max; i++) {
       this.particles.push({
         life: 0,
         maxLife: 1,
@@ -114,7 +126,7 @@ export class ParticleSystem {
     options: { vx?: number; vy?: number; vz?: number; color?: THREE.Color } = {},
   ): void {
     const i = this.cursor;
-    this.cursor = (this.cursor + 1) % MAX_PARTICLES;
+    this.cursor = (this.cursor + 1) % this.max;
     const p = this.particles[i]!;
 
     const spread = kind === 'golpe' ? 6 : 2.2;
@@ -167,7 +179,7 @@ export class ParticleSystem {
   }
 
   update(dt: number): void {
-    for (let i = 0; i < MAX_PARTICLES; i++) {
+    for (let i = 0; i < this.max; i++) {
       const p = this.particles[i]!;
       if (p.life <= 0) continue;
 
