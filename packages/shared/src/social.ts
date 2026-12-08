@@ -152,8 +152,14 @@ export const CUENTA = {
   editar: 'cuenta:editar',
   buscar: 'cuenta:buscar',
   verPerfil: 'cuenta:ver-perfil',
-  /** Guardar el resultado de una carrera en el perfil. */
-  registrarCarrera: 'cuenta:registrar-carrera',
+  /*
+    Aqui habia un `registrarCarrera` con el que el cliente mandaba su
+    puesto y sus monedas para que se le apuntaran en el perfil. Esta
+    quitado: lo que uno dice de si mismo no es un resultado. Las
+    estadisticas publicas las escribe ahora el servidor al terminar la
+    carrera que ha simulado el, en `anotarResultadosEnPerfiles`, y manda
+    el perfil actualizado por `SOCIAL_SRV.perfil`.
+  */
 } as const;
 
 export const SOCIAL = {
@@ -177,6 +183,15 @@ export const SOCIAL_SRV = {
   mensaje: 'socialsrv:mensaje',
   historial: 'socialsrv:historial',
   presencia: 'socialsrv:presencia',
+  /**
+   * Perfil actualizado, empujado por el servidor.
+   *
+   * Hace falta porque el jugador ya no se apunta sus propias carreras: se
+   * las apunta el servidor, y sin esto el menu seguiria ensenando las
+   * estadisticas de cuando entro hasta que cerrara y volviera a abrir. Se
+   * manda al acabar la carrera, a los sockets de esa cuenta.
+   */
+  perfil: 'socialsrv:perfil',
   error: 'socialsrv:error',
 } as const;
 

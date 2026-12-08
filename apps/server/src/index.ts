@@ -43,7 +43,8 @@ import {
 import { AlmacenCuentas } from './cuentas.js';
 import { Social } from './social.js';
 import { PairingRegistry } from './pairing.js';
-import { RoomRegistry, sanearAjustes } from './rooms.js';
+import { RoomRegistry, sanearAjustes, type Room } from './rooms.js';
+import { anotarResultadosEnPerfiles } from './estadisticas.js';
 import { buildControllerUrl, controllerPath, resolveBaseUrl } from './network.js';
 import { obtenerCertificado } from './cert.js';
 
@@ -695,21 +696,6 @@ io.on('connection', (socket) => {
     ack?.(social.perfilCon(cuentaDeSocket(socket.id), id));
   });
 
-  socket.on(CUENTA.registrarCarrera, (payload: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return ack?.({ ok: false });
-    const { posicion, monedas, mejorVueltaMs } = (payload ?? {}) as Record<string, unknown>;
-    const perfil = cuentas.registrarCarrera(cuenta, {
-      posicion: Number(posicion ?? 99),
-      monedas: Number(monedas ?? 0),
-      mejorVueltaMs:
-        typeof mejorVueltaMs === 'number' && Number.isFinite(mejorVueltaMs)
-          ? mejorVueltaMs
-          : null,
-    });
-    ack?.({ ok: true, perfil });
-  });
-
   // --- Seguir --------------------------------------------------------
 
   socket.on(SOCIAL.seguir, (payload: unknown, ack?: (r: unknown) => void) => {
@@ -881,6 +867,20 @@ setInterval(() => {
 
     const termino = sala.tick();
     if (termino) {
+      // Las estadisticas publicas las escribe el servidor con SU
+      // resultado. Ver `estadisticas.ts` para el porque.
+      anotarResultadosEnPerfiles(
+        sala,
+        (socketId) => cuentaDeSocket(socketId),
+        (cuenta, datos) => {
+          const perfil = cuentas.registrarCarrera(cuenta, datos);
+          // Y se le manda el perfil ya sumado: el jugador no se apunta
+          // nada, asi que si no se le dice, no lo sabe.
+          for (const sid of socketsDeCuenta.get(cuenta.id) ?? []) {
+            io.to(sid).emit(SOCIAL_SRV.perfil, perfil);
+          }
+        },
+      );
       io.to(`sala:${sala.code}`).emit(SALA_SRV.resultados, sala.resultados);
       io.to(`sala:${sala.code}`).emit(SALA_SRV.estado, sala.estado());
       continue;

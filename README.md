@@ -44,7 +44,7 @@ Abre **[candy-car-39eec.web.app](https://candy-car-39eec.web.app)** y conduce co
 | | |
 |---|---|
 | **23.000 líneas** de TypeScript estricto | en 81 archivos. Ni un `any`, ni un `@ts-ignore` |
-| **110 tests** | sobre física, habilidades, objetos, monedas, obstáculos, calidad gráfica, emparejado y cuentas |
+| **118 tests** | sobre física, habilidades, objetos, monedas, obstáculos, cámara, calidad gráfica, emparejado, cuentas y estadísticas |
 | **5 paquetes** | 3 aplicaciones y 2 librerías, en un monorepo con workspaces |
 | **0,26 s** para abrir, **848 KB** de JavaScript | bajados desde 2.632 KB, midiendo en el navegador |
 | **6 mundos · 6 pilotos · 7 objetos** | y hasta 8 corredores por sala |
@@ -121,6 +121,8 @@ Los 110 tests cubren lo que se rompe en silencio:
 | Emparejado del móvil | 26 | Códigos, tokens de reconexión y límite de peticiones |
 | Orientación del teléfono | 21 | Convertir los sensores en giro, con el móvil en cualquier postura |
 | Calidad gráfica | 10 | Que los tres presets vayan de menos a más de verdad y que a un móvil no le toque el preset alto |
+| Cámara en el móvil | 4 | Medida en grados horizontales, que es lo que se ve: que ninguna pantalla deforme la imagen, ni a tope con turbo |
+| Estadísticas | 4 | Que las escriba el servidor con su propia simulación, y que un invitado sin cuenta no rompa nada |
 | Obstáculos | 4 | Que en los seis mundos siempre quede hueco para pasar y ninguno caiga sobre una caja de objeto |
 | Habilidades | 5 | Que se disparen, que la recarga se respete y que usarlas no rompa el determinismo |
 | Cuentas | 1 | Alta, acceso, contraseña incorrecta y sesión recuperada |
@@ -195,15 +197,17 @@ la base de datos a mano: si la regla dice que no, no pasa. Lo que protegen:
 - Para entrar en la lista de amigos de alguien **hace falta que esa persona te
   haya mandado solicitud antes**. Sin esa condición, cualquiera podría meterse
   en la lista de quien quisiera y ganarse el derecho a escribirle.
-- Las estadísticas **solo crecen, y de una en una**: impide abrir la consola y
-  ponerse 9999 victorias.
+- Las estadísticas **no las escribe el jugador**: las escribe el servidor con
+  el resultado de la carrera que ha simulado él. Y aun así las reglas solo
+  dejan que crezcan de una en una.
 - Un nombre de usuario, una vez cogido, **no se libera ni se reasigna**.
 - Un mensaje enviado **no se edita ni se borra**.
 
-> **Lo que estas reglas no resuelven:** alguien decidido podría escribir un
-> script que sume victorias de una en una. Frenan lo fácil, no lo empeñado. La
-> solución completa es que las estadísticas las escriba el servidor, y está
-> apuntada como pendiente.
+> **Lo que falta por este lado:** las carreras contra la IA no cuentan para el
+> perfil público, y es a propósito: corren en el navegador del jugador, el
+> servidor no las ha visto y no tiene forma de comprobarlas. Se quedan en el
+> aparato, junto al monedero del garaje. En el perfil solo sale lo que el
+> servidor ha simulado él mismo.
 
 La clave de API que aparece en `.env.production` **es pública a propósito**: va
 dentro del JavaScript que descarga cualquier jugador, así que esconderla no
@@ -301,10 +305,6 @@ El juego está completo de jugar: seis mundos, cinco modos, multijugador
 online, modo fiesta, habilidades, garaje y las cuentas con amigos y chat. Lo
 que queda, dicho sin rodeos:
 
-- **Que las estadísticas las escriba el servidor.** Hoy las guarda el
-  navegador, así que un jugador decidido puede editarse las victorias y las
-  monedas. Las reglas de Firestore frenan lo fácil; lo completo es moverlo al
-  servidor.
 - **Más mundos y más pilotos.** No falta nada para añadirlos: un circuito son
   16 coordenadas. Es contenido, no código.
 

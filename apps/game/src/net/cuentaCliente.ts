@@ -1,7 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 import {
   CUENTA, SOCIAL, SOCIAL_SRV,
-  type PerfilConRelacion, type RespuestaCuenta, type ResumenAmigo,
+  type PerfilConRelacion, type PerfilPublico, type RespuestaCuenta, type ResumenAmigo,
   type Sesion, type SolicitudAmistad,
 } from '@candy-car/shared';
 
@@ -44,6 +44,17 @@ class AccountClient {
     socket.on(SOCIAL_SRV.solicitudes, (solicitudes: SolicitudAmistad[]) => {
       this.socialSnapshot = { ...this.socialSnapshot, solicitudes };
       this.notifySocial();
+    });
+    /*
+      Perfil actualizado desde el servidor, al acabar una carrera online.
+
+      El token y la caducidad no vienen en el aviso y no se tocan: lo que
+      cambia es el perfil. Si no hay sesion abierta se ignora, que es lo
+      que pasa si el aviso llega justo despues de salir.
+    */
+    socket.on(SOCIAL_SRV.perfil, (perfil: PerfilPublico) => {
+      if (!this.session) return;
+      this.setSession({ ...this.session, perfil });
     });
     socket.on('connect', () => {
       this.connected = true;
