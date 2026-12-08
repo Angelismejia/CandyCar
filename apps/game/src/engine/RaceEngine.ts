@@ -34,6 +34,7 @@ import { ChaseCamera, type CameraMode } from '../three/camera.js';
 import { InputManager, type TouchInput } from '../input/localInput.js';
 import type { CarreraOnline, CorredorOnline } from '../net/carreraOnline.js';
 import type { LapGhost } from '../util.js';
+import { SonidoCarrera } from './sonido.js';
 
 export interface MinimapPoint {
   x: number;
@@ -238,7 +239,13 @@ export class RaceEngine {
   private speedLines = new SpeedLines();
   private karts = new Map<string, KartModel>();
   private input = new InputManager();
-  private obstacleAudio: AudioContext | null = null;
+  /**
+   * Los sonidos de la carrera.
+   *
+   * Se crea aqui pero no suena hasta que empieza la carrera: el navegador
+   * bloquea el audio hasta que el jugador toca algo.
+   */
+  private readonly sonido: SonidoCarrera;
   private readonly heardObstacleHits = new Set<string>();
   private ghostModel: THREE.Group | null = null;
 
@@ -266,6 +273,7 @@ export class RaceEngine {
   ) {
     const trackDef = getTrack(options.trackId);
     const track = getTrackGeometry(trackDef);
+    this.sonido = new SonidoCarrera(options.sfxVolume ?? 0.8);
 
     // --- Pilotos --------------------------------------------------------
     // Sin modo fiesta hay un unico jugador local, que es el caso de siempre.
@@ -332,6 +340,9 @@ export class RaceEngine {
     // cada una, asi que el aspecto real se ajusta en `resize`.
     const aspectoInicial = canvas.clientWidth / Math.max(canvas.clientHeight, 1);
     this.chases = this.playerIds.map(() => new ChaseCamera(aspectoInicial));
+    // `handleResize` corre enseguida y es quien fija de verdad la lejania de
+    // cada camara; esto solo evita un primer fotograma con la proporcion mal.
+
 
     this.trackVisual = buildTrackVisual(track);
     this.scene.add(this.trackVisual.group);
@@ -380,7 +391,35 @@ export class RaceEngine {
     this.handleResize();
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(canvas);
+
+    /*
+      Al girar el telefono hay que volver a medir, y mas de una vez.
+
+      El ResizeObserver de arriba deberia bastar, y en el escritorio basta.
+      En el movil no: al girar, el navegador reacomoda la barra de direcciones
+      y la suya propia durante varias decimas, y las primeras medidas que da
+      son las de antes de girar. El lienzo se quedaba con el tamano del movil
+      de pie —estrecho y alto— dentro de una pantalla ya tumbada, que es
+      exactamente «se ve la pantalla muy pequena y no veo la pista».
+
+      Asi que se vuelve a medir tambien al girar y al cambiar el viewport
+      visible, y ademas en diferido: la medida buena es la ultima, no la
+      primera. `visualViewport` es el que avisa de verdad cuando la barra
+      aparece o se esconde; `orientationchange` cubre los navegadores que no
+      lo traen.
+    */
+    this.remedir = () => {
+      this.handleResize();
+      for (const ms of [120, 350, 700]) {
+        window.setTimeout(() => this.handleResize(), ms);
+      }
+    };
+    window.addEventListener('orientationchange', this.remedir);
+    window.visualViewport?.addEventListener('resize', this.remedir);
   }
+
+  /** Vuelve a medir la pantalla al girar el movil. Ver el constructor. */
+  private readonly remedir: () => void;
 
   private normalise(x: number, z: number): MinimapPoint {
     const { minX, maxX, minZ, maxZ } = this.bounds;
@@ -403,7 +442,9 @@ export class RaceEngine {
     const vistas = this.vistas(w, h);
     for (const [i, camara] of this.chases.entries()) {
       const vista = vistas[i] ?? vistas[0]!;
-      camara.resize(vista[2] / Math.max(vista[3], 1));
+      // Se le pasan los dos lados y no la proporcion ya hecha: la camara
+      // tambien necesita saber si la vista es PEQUENA, no solo su forma.
+      camara.resize(vista[2], vista[3]);
     }
   }
 
@@ -652,6 +693,21 @@ export class RaceEngine {
     const boostExtra = player.state.boostTime > 0 ? 0.45 : 0;
     this.speedLines.update(Math.max(0, speedRatio - 0.62) * 2.2 + boostExtra, time);
 
+    /*
+      Motor y derrape, al dia.
+
+      Se le pasa el kart del jugador 1 aunque en modo fiesta haya cuatro en
+      pantalla: salen todos por el mismo altavoz, y cuatro motores sonando a
+      la vez no se distinguen, solo hacen ruido. En pausa se callan dejando
+      la velocidad a cero, que ademas suena a que el kart se para.
+    */
+    this.sonido.actualizar({
+      velocidad: this.paused ? 0 : Math.abs(player.state.speed),
+      velocidadMaxima: player.maxSpeed,
+      derrapando: !this.paused && player.state.drifting,
+      fuera: player.state.offRoad,
+    });
+
     // --- Dibujar -----------------------------------------------------------
     this.renderer.clear();
     if (this.chases.length === 1) {
@@ -703,27 +759,55 @@ export class RaceEngine {
         case 'mini-turbo':
         case 'turbo':
           this.camaraDe(ev.racerId)?.addShake(0.25);
+          if (isPlayer) this.sonido.reproducir('turbo');
+          break;
+        case 'habilidad':
+          this.camaraDe(ev.racerId)?.addShake(0.3);
+          this.reventar(ev.racerId, '#ffd84d');
+          if (isPlayer) this.sonido.reproducir('habilidad');
           break;
         case 'aterrizaje':
           this.camaraDe(ev.racerId)?.addShake(0.4);
+          if (isPlayer) this.sonido.reproducir('aterrizaje');
           break;
         case 'golpe':
           this.camaraDe(ev.racerId)?.addShake(0.85);
           this.reventar(ev.racerId, '#ffffff');
+          if (isPlayer) this.sonido.reproducir('golpe');
           break;
         case 'escudo-roto':
           this.reventar(ev.racerId, '#4de3ff');
+          if (isPlayer) this.sonido.reproducir('escudo');
           break;
         case 'objeto-recogido':
           this.reventar(ev.racerId, '#ff7ab8');
+          if (isPlayer) this.sonido.reproducir('objetoCogido');
+          break;
+        case 'objeto-usado':
+          if (isPlayer) this.sonido.reproducir('objetoUsado');
           break;
         case 'menta-recogida':
           this.reventar(ev.racerId, '#8cf2b2');
           this.camaraDe(ev.racerId)?.addShake(0.12);
+          if (isPlayer) this.sonido.reproducir('moneda');
+          break;
+        /*
+          La cuenta atras y la salida suenan para todos, no solo para el
+          jugador: en modo fiesta hay cuatro karts en la misma pantalla y
+          una sola salida.
+        */
+        case 'cuenta-atras':
+          this.sonido.reproducir('cuenta');
+          break;
+        case 'salida':
+          this.sonido.reproducir('salida');
+          // El motor arranca aqui y no al crear la carrera: para entonces
+          // el jugador ya ha tocado la pantalla y el navegador deja sonar.
+          this.sonido.arrancarMotor();
           break;
         case 'obstaculo-golpe':
           this.reventar(ev.racerId, '#ffd078');
-          this.playObstacleSound();
+          this.sonido.reproducir('obstaculo');
           this.camaraDe(ev.racerId)?.addShake(0.32);
           break;
         case 'meta':
@@ -737,6 +821,7 @@ export class RaceEngine {
             tiene un nombre y basta con que acabe el.
           */
           if (ev.racerId && this.playerIds.includes(ev.racerId)) {
+            this.sonido.reproducir('meta');
             const hanLlegadoTodos = this.playerIds.every((id) => this.corredorDe(id)?.finished);
             if (hanLlegadoTodos) {
               for (const cb of this.finishListeners) cb();
@@ -752,28 +837,6 @@ export class RaceEngine {
     }
   }
 
-  private playObstacleSound(): void {
-    try {
-      if (!window.AudioContext) return;
-      const context = this.obstacleAudio ?? (this.obstacleAudio = new window.AudioContext());
-      if (context.state === 'suspended') void context.resume();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = 'triangle';
-      oscillator.frequency.setValueAtTime(360, context.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(125, context.currentTime + 0.14);
-      gain.gain.setValueAtTime(0.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.16 * Math.max(0, Math.min(1, this.options.sfxVolume ?? 0.8)), context.currentTime + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.16);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.17);
-      oscillator.onended = () => { gain.disconnect(); oscillator.disconnect(); };
-    } catch {
-      // Some mobile browsers keep audio locked until the player gestures.
-    }
-  }
-
   private playOnlineObstacleImpacts(online: CarreraOnline): void {
     for (const hit of online.obstacleHits) {
       const key = `${hit.racerIndex}:${hit.obstacleId}:${hit.timeMs}`;
@@ -782,7 +845,7 @@ export class RaceEngine {
       const racer = this.vista()[hit.racerIndex];
       if (!racer) continue;
       this.reventar(racer.id, '#ffd078');
-      this.playObstacleSound();
+      this.sonido.reproducir('obstaculo');
       this.camaraDe(racer.id)?.addShake(0.32);
     }
     if (this.heardObstacleHits.size > 256) this.heardObstacleHits.clear();
@@ -960,7 +1023,9 @@ export class RaceEngine {
     this.stop();
     this.resizeObserver?.disconnect();
     this.input.dispose();
-    if (this.obstacleAudio) void this.obstacleAudio.close();
+    this.sonido.destruir();
+    window.removeEventListener('orientationchange', this.remedir);
+    window.visualViewport?.removeEventListener('resize', this.remedir);
     for (const kart of this.karts.values()) kart.dispose();
     this.karts.clear();
     if (this.ghostModel) {

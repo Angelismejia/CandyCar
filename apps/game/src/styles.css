@@ -111,7 +111,12 @@ button {
 
 .pantalla {
   position: fixed;
-  inset: 0;
+  /* Mismo motivo que en `.carrera`: con `inset: 0` la barra de acciones de
+     abajo se quedaba detras de la barra del navegador en un movil tumbado. */
+  inset: 0 0 auto 0;
+  /* Con respaldo, igual que en `.carrera`. */
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -1545,7 +1550,23 @@ button {
 
 .carrera {
   position: fixed;
-  inset: 0;
+  /* Alto visible, no alto del viewport.
+
+     `inset: 0` mide contra el viewport GRANDE, el que incluye la franja que
+     tapa la barra de direcciones del movil. En un telefono tumbado eso son
+     390 px de pantalla de los que el navegador se queda unos cuantos, y el
+     juego se dibujaba debajo: se perdia la parte de abajo del lienzo y los
+     botones de conducir quedaban medio fuera.
+
+     `100dvh` es el alto que de verdad se ve en cada momento, y se reajusta
+     solo cuando la barra aparece o se esconde. El lienzo se mide a si mismo
+     con un ResizeObserver, asi que al cambiar vuelve a cuadrar sin mas. */
+  inset: 0 0 auto 0;
+  /* Las dos lineas, en este orden: un navegador que no entienda `dvh`
+     ignora la segunda y se queda con `vh`, que es lo que hacia antes. Sin
+     el respaldo, ahi la altura seria cero y no se veria el juego. */
+  height: 100vh;
+  height: 100dvh;
   background: #000;
 
   /* Conducir en el telefono es mantener el dedo pulsado y arrastrarlo, y ese

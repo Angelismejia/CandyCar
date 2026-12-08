@@ -64,23 +64,46 @@ export class ChaseCamera {
   }
 
   /**
-   * Cuanto hay que compensar por la forma de la pantalla. 0 = nada, 1 = todo.
+   * Cuanto hay que alejarse para que se vea la pista. 0 = nada, 1 = todo.
    *
-   * El angulo de vision de una camara en perspectiva es VERTICAL: el
-   * horizontal sale de multiplicarlo por la proporcion. En un movil en
-   * vertical, con una pantalla de 390x844, esa proporcion es 0,46, asi que lo
-   * que se ve a lo ancho se reduce a la mitad larga y el kart acaba tapando
-   * la pista. En horizontal o en un monitor no pasa, porque sobra ancho.
+   * Hay dos motivos distintos para alejarse, y el primero solo cubria uno:
    *
-   * Se corrige alejando y subiendo la camara y abriendo el angulo, que es
-   * mirar la pista mas desde arriba y desde mas lejos.
+   * **La pantalla es estrecha.** El angulo de vision de una camara en
+   * perspectiva es VERTICAL: el horizontal sale de multiplicarlo por la
+   * proporcion. En un movil en vertical, 390x844, esa proporcion es 0,46, o
+   * sea que lo que se ve a lo ancho se queda en la mitad larga y el kart
+   * acaba tapando la pista.
+   *
+   * **La pantalla es pequena.** Este es el que faltaba, y es el que se nota
+   * jugando de verdad. Un movil tumbado tiene proporcion 2,16 —de sobra— y
+   * aun asi el kart se ve encima: ocupa la misma fraccion de pantalla que en
+   * un monitor, solo que la pantalla mide seis pulgadas en vez de veinticuatro,
+   * y encima los controles tactiles se comen la franja de abajo. Mirando solo
+   * la proporcion, en horizontal la correccion valia exactamente cero.
+   *
+   * Se mide por el lado menor de la vista en pixeles CSS, no por la
+   * orientacion, y asi tambien cubre la pantalla partida del modo fiesta,
+   * donde cada jugador se queda con media pantalla.
+   *
+   * Se corrige alejando y subiendo la camara y abriendo el angulo: es mirar
+   * la pista desde mas lejos y mas desde arriba.
    */
-  private estrechez = 0;
+  private lejania = 0;
 
-  resize(aspect: number): void {
+  resize(ancho: number, alto: number): void {
+    const aspect = ancho / Math.max(alto, 1);
     this.camera.aspect = aspect;
-    // De 1 a 0 entre una pantalla muy alta (0,6) y una normal (1,5).
-    this.estrechez = clamp((1.5 - aspect) / 0.9, 0, 1);
+
+    // De 0 a 1 entre una pantalla normal (1,5 de proporcion) y uno vertical.
+    const estrecha = clamp((1.5 - aspect) / 0.9, 0, 1);
+    // De 0 a 1 entre una vista de 560 px de lado corto y una de 340.
+    // 560 deja fuera cualquier monitor y tambien el portatil mas bajito;
+    // un movil tumbado da 390 y entra con 0,77.
+    const pequena = clamp((560 - Math.min(ancho, alto)) / 220, 0, 1);
+
+    // El mayor de los dos, no la suma: en un movil en vertical se cumplen
+    // los dos a la vez y sumarlos mandaria la camara a tomar viento.
+    this.lejania = Math.max(estrecha, pequena);
     this.camera.updateProjectionMatrix();
   }
 
@@ -134,9 +157,9 @@ export class ChaseCamera {
       }
       default: {
         // Persecucion: mas lejos y mas baja cuanto mas rapido vas. Y mas
-        // lejos todavia en una pantalla alta y estrecha; ver `estrechez`.
-        const distance = (8.2 + speedRatio * 2.6) * (1 + 0.42 * this.estrechez);
-        const height = (3.5 + speedRatio * 0.5) * (1 + 0.3 * this.estrechez);
+        // lejos todavia en una pantalla pequena o estrecha; ver `lejania`.
+        const distance = (8.2 + speedRatio * 2.6) * (1 + 0.55 * this.lejania);
+        const height = (3.5 + speedRatio * 0.5) * (1 + 0.4 * this.lejania);
         // Al derrapar la camara se queda un poco "por detras" del giro, lo que
         // hace que el derrape se vea espectacular.
         const driftOffset = state.drifting ? -Math.sign(state.steerAngle) * 1.8 : 0;
@@ -147,7 +170,7 @@ export class ChaseCamera {
           fwd.clone().multiplyScalar(9 + speedRatio * 5),
         );
         smoothing = 0.0009;
-        fov = BASE_FOV + speedRatio * 14 + (state.boostTime > 0 ? 6 : 0) + 9 * this.estrechez;
+        fov = BASE_FOV + speedRatio * 14 + (state.boostTime > 0 ? 6 : 0) + 10 * this.lejania;
         break;
       }
     }

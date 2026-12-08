@@ -61,6 +61,7 @@ Abre **[candy-car-39eec.web.app](https://candy-car-39eec.web.app)** y conduce co
 | ⚡ **Habilidad por piloto** | Candy Rush, Purple Drift, Thunder Turbo, Aqua Dash, Lunar Shield y Solar Boost. Cada una con su duración y su recarga, con la tecla `Q` o su botón en el móvil |
 | 💨 **Derrape con carga** | Aguanta el derrape y suelta para el mini-turbo |
 | ✈️ **Planeador** | Rampas que te lanzan y planeas hasta caer |
+| 🔊 **Sonido sintetizado** | Motor que sigue a las revoluciones, derrape, objetos, turbo y cuenta atrás. Sin un solo fichero de audio que descargar |
 | 🎁 **7 objetos** | Repartidos según tu posición: quien va último recibe ataque, quien va primero defensa |
 | 🤖 **Rivales con IA** | Siguen la trazada, derrapan y usan objetos |
 | 🌐 **Multijugador** | Salas con código de 5 letras, hasta 8 corredores, servidor con autoridad |
@@ -299,8 +300,6 @@ modo fiesta y las cuentas con amigos y chat. Lo que queda, dicho sin rodeos:
 
 - **El garaje y la tienda.** Es lo único para lo que servirían las monedas que
   ya se recogen en carrera.
-- **Más efectos de sonido.** Hay música y golpes contra obstáculos; el motor,
-  el derrape y los objetos siguen mudos.
 
 Y una regla que se respeta sin excepciones: **ningún botón del menú miente.**
 Lo que todavía no existe aparece atenuado y dice cuándo llega, en lugar de

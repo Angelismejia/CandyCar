@@ -15,7 +15,7 @@ verdad. Sin adornos.
 | 2 | El móvil como volante inalámbrico | ✅ Completado |
 | 3 | Multijugador online con servidor autoritativo | ✅ Completado |
 | 4 | Objetos, campeonato, contrarreloj, entrenamiento y habilidades ✅ · garage ❌ | 🟡 Parcial |
-| 5 | Pantalla partida y modo fiesta ✅ · audio empezado · calidad gráfica ❌ | 🟡 Parcial |
+| 5 | Pantalla partida, modo fiesta y audio ✅ · afinar calidad gráfica ❌ | 🟡 Parcial |
 
 Arranque rápido: `npm install && npm run dev:game` → http://localhost:5273/
 Con el móvil: `npm run movil` → https://localhost:8787/
@@ -136,15 +136,15 @@ para la muesca del iPhone.
 | Hito | Qué falta |
 | --- | --- |
 | **4** | Garage y tienda. Campeonato, contrarreloj, entrenamiento y las habilidades especiales ya están hechos |
-| **5** | Presets de calidad gráfica y más efectos de sonido. La pantalla partida y el modo fiesta ya están: hasta 4 móviles en un monitor |
+| **5** | Afinar los presets de calidad gráfica. Pantalla partida, modo fiesta y efectos de sonido ya están |
 
 Detalles menores:
 - La calidad gráfica sí cambia el render: ajusta el suavizado de bordes, la
   resolución a la que se dibuja y si hay sombras. Lo que falta es afinar los
   presets, no conectarlos.
-- El control de música suena y el de efectos también (los golpes contra los
-  obstáculos se sintetizan con `AudioContext` en `RaceEngine`). Lo que falta es
-  más variedad de efectos: motor, derrape y objetos siguen mudos.
+- Los efectos se sintetizan con `AudioContext` en `apps/game/src/engine/sonido.ts`:
+  motor continuo que sigue a las revoluciones, derrape, objetos, turbo,
+  habilidad, cuenta atrás y meta. No se descarga ningún fichero de audio.
 - Los karts 3D copian colores y motivos de las ilustraciones, pero siguen
   siendo modelos sencillos: no reproducen los faros de corazón ni el nivel de
   detalle del dibujo.
