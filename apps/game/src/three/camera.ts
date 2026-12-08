@@ -33,6 +33,42 @@ export const CAMERA_MODE_ORDER: CameraMode[] = [
 
 const BASE_FOV = 68;
 
+/**
+ * Techo del angulo de vision HORIZONTAL, en grados.
+ *
+ * Three.js pide el angulo vertical y saca el horizontal multiplicando por
+ * la proporcion de la pantalla. Eso significa que el mismo numero da vistas
+ * completamente distintas segun el aparato, y el que se mira al jugar es el
+ * horizontal:
+ *
+ *     proporcion      vertical 68      vertical 88 (a tope + turbo)
+ *     monitor 16:9    100 grados       120 grados
+ *     movil tumbado   111 grados       129 grados
+ *     movil vertical   35 grados        48 grados
+ *
+ * 129 grados es un ojo de pez. A esa apertura los karts que no estan en el
+ * centro salen estirados a los lados, el suelo se abre como un abanico y el
+ * horizonte se va del encuadre. Es lo que se veia jugando en horizontal, y
+ * no se arreglaba tocando el angulo vertical porque el problema no estaba
+ * ahi: estaba en que 88 vertical significa una cosa en un monitor y otra en
+ * un movil tumbado.
+ *
+ * 118 esta elegido para que corte donde molesta y no donde no:
+ *
+ *   - Monitor 16:9: a tope pasa de 120 a 118. Practicamente nada; el
+ *     zoom-hacia-fuera que da sensacion de velocidad se queda entero.
+ *   - Movil tumbado: a tope pasa de 129 a 118, o sea de 88 verticales a 75.
+ *     Sigue abriendose con la velocidad —de 68 a 75— pero ya no deforma.
+ *   - Movil vertical: no llega ni de lejos al techo, no le afecta.
+ */
+const MAX_HFOV = 118;
+
+/** El angulo vertical que da como maximo `MAX_HFOV` a lo ancho. */
+function techoVertical(aspect: number): number {
+  const mitad = Math.atan(Math.tan((MAX_HFOV * Math.PI) / 360) / Math.max(aspect, 0.01));
+  return (mitad * 360) / Math.PI;
+}
+
 export class ChaseCamera {
   readonly camera: THREE.PerspectiveCamera;
   mode: CameraMode = 'persecucion';
@@ -187,7 +223,24 @@ export class ChaseCamera {
         */
         const alejar = 1 + 0.42 * this.estrecha + 0.3 * this.pequena;
         const distance = (8.2 + speedRatio * 2.6) * alejar;
-        const height = (3.5 + speedRatio * 0.5) * (1 + 0.3 * this.estrecha);
+        /*
+          La altura sube por los dos motivos, no solo por estrechez.
+
+          En horizontal la camara se alejaba sin subir nada, y alejarse a
+          la misma altura APLANA la vista: baja el angulo de picado y la
+          pista se ve de canto en vez de desde arriba. Justo lo contrario
+          de lo que se pedia, que era ver la pista.
+
+          Por eso la correccion de pantalla pequena lleva el MISMO 0,3
+          que lleva en la distancia: asi la camara se aleja por su propia
+          linea de vision y lo unico que cambia es el tamano al que se ve
+          todo. Es lo que se quiere, porque en horizontal el problema no
+          es el encuadre —de ancho sobra— es que seis pulgadas son seis
+          pulgadas. La de estrechez si cambia el angulo a proposito: en
+          vertical el kart tapa la pista y hay que mirarla desde arriba.
+        */
+        const height =
+          (3.5 + speedRatio * 0.5) * (1 + 0.3 * this.estrecha + 0.3 * this.pequena);
         // Al derrapar la camara se queda un poco "por detras" del giro, lo que
         // hace que el derrape se vea espectacular.
         const driftOffset = state.drifting ? -Math.sign(state.steerAngle) * 1.8 : 0;
@@ -239,7 +292,10 @@ export class ChaseCamera {
       this.camera.rotateZ(tilt);
     }
 
-    const targetFov = fov;
+    // El techo se aplica al final y a todos los modos: es una propiedad de
+    // la pantalla, no del modo de camara, y ninguno tiene excusa para
+    // deformar la imagen.
+    const targetFov = Math.min(fov, techoVertical(this.camera.aspect));
     this.camera.fov = damp(this.camera.fov, targetFov, 0.02, dt);
     this.camera.updateProjectionMatrix();
   }
