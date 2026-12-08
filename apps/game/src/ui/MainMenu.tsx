@@ -27,7 +27,9 @@ import {
   IconoCasco,
   IconoCopa,
   IconoEngranaje,
+  IconoGarage,
   IconoMando,
+  IconoMoneda,
   IconoTrofeo,
 } from './icons.js';
 import { Escenario } from './Escenario.js';
@@ -40,6 +42,7 @@ export type MenuAction =
   | 'jugar'
   | 'modos'
   | 'personajes'
+  | 'garaje'
   | 'campeonato'
   | 'multijugador'
   | 'perfil'
@@ -96,12 +99,22 @@ export function MainMenu({ settings, onAction }: MainMenuProps): JSX.Element {
       {/* ====== Trofeos y perfil, arriba a la derecha ====== */}
       <div className="hud-esquina-der">
         {/*
-          Aqui habia tambien un contador de monedas. Se quito: las monedas se
-          recogen en carrera y se guardan, pero no hacen nada ni se pueden
-          gastar en nada, porque el garaje y la tienda son del hito 4 y no
-          existen. Un contador de algo que no sirve ocupa sitio y promete una
-          recompensa que no llega. Vuelve el dia que haya donde gastarlas.
+          El contador de monedas estuvo quitado una temporada: se recogian en
+          carrera y se guardaban, pero no se podian gastar en nada, y un
+          contador de algo que no sirve ocupa sitio y promete una recompensa
+          que no llega. El comentario de entonces decia que volveria el dia
+          que hubiera donde gastarlas. Ya hay garaje, asi que vuelve, y
+          ademas lleva a el: es la pregunta que sigue a ver el numero.
         */}
+        <button
+          type="button"
+          className="chip-dato chip-dato-boton"
+          title="Monedas — ir al garaje"
+          onClick={() => onAction('garaje')}
+        >
+          <IconoMoneda />
+          <b>{progresion.coins.toLocaleString('es-ES')}</b>
+        </button>
         <span className="chip-dato" title="Trofeos (victorias)">
           <IconoCopa />
           <b>{progresion.trophies}</b>
@@ -208,6 +221,11 @@ export function MainMenu({ settings, onAction }: MainMenuProps): JSX.Element {
               etiqueta="Personajes"
               icono={<IconoCasco />}
               onClick={() => onAction('personajes')}
+            />
+            <BotonCaramelo
+              etiqueta="Garaje"
+              icono={<IconoGarage />}
+              onClick={() => onAction('garaje')}
             />
           </nav>
 

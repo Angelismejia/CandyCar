@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { CHARACTERS, type CharacterId } from '@candy-car/shared';
 import { CabeceraPantalla } from './Submenus.js';
 import { retratoDe } from './retratos.js';
-import type { Settings } from '../util.js';
+import { colorDesbloqueado, loadProgression, precioColor, type Settings } from '../util.js';
 
 const ESTADISTICAS: { clave: keyof (typeof CHARACTERS)[0]['stats']; etiqueta: string }[] = [
   { clave: 'speed', etiqueta: 'Velocidad' },
@@ -27,6 +27,13 @@ export function Personajes({
   onBack,
   onConfirmar,
 }: PersonajesProps): JSX.Element {
+  /*
+    Que colores tiene comprados este jugador.
+
+    Se lee una vez al abrir la pantalla: aqui no se compra nada —para eso
+    esta el garaje—, asi que durante la visita no puede cambiar.
+  */
+  const [progresion] = useState(loadProgression);
   const selectedIndex = Math.max(0, CHARACTERS.findIndex((c) => c.id === settings.character));
   const [indice, setIndice] = useState(selectedIndex);
   const personaje = CHARACTERS[indice] ?? CHARACTERS[0]!;
@@ -131,16 +138,38 @@ export function Personajes({
                 */}
                 <div className="ficha-colores-fila">
                   <div className="opciones">
-                    {personaje.kartColors.map((color, i) => (
-                      <button
-                        key={color}
-                        className={`chip chip-color${seleccionado && i === settings.kartColor ? ' activo' : ''}`}
-                        style={{ background: color }}
-                        onClick={() => onChange({ character: personaje.id as CharacterId, kartColor: i })}
-                        aria-label={`Elegir color ${i + 1} para ${personaje.name}`}
-                        aria-pressed={seleccionado && i === settings.kartColor}
-                      />
-                    ))}
+                    {personaje.kartColors.map((color, i) => {
+                      /*
+                        Los colores que no se han comprado se ven, pero no se
+                        pueden poner: ensenar lo que hay en el garaje es la
+                        mitad de la razon para ir. Se marcan con candado y
+                        dicen el precio, en vez de desaparecer, que seria
+                        esconder que existen.
+                      */
+                      const tiene = colorDesbloqueado(
+                        progresion,
+                        personaje.id as CharacterId,
+                        i,
+                      );
+                      return (
+                        <button
+                          key={color}
+                          className={`chip chip-color${seleccionado && i === settings.kartColor ? ' activo' : ''}${tiene ? '' : ' bloqueado'}`}
+                          style={{ background: color }}
+                          disabled={!tiene}
+                          onClick={() =>
+                            onChange({ character: personaje.id as CharacterId, kartColor: i })
+                          }
+                          title={tiene ? undefined : `${precioColor(i)} monedas en el garaje`}
+                          aria-label={
+                            tiene
+                              ? `Elegir color ${i + 1} para ${personaje.name}`
+                              : `Color ${i + 1} de ${personaje.name}: bloqueado, ${precioColor(i)} monedas en el garaje`
+                          }
+                          aria-pressed={seleccionado && i === settings.kartColor}
+                        />
+                      );
+                    })}
                   </div>
 
                   <button

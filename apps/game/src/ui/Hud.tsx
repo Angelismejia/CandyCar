@@ -233,6 +233,19 @@ export function Hud({ snapshot, minimapPath, showFps }: HudProps): JSX.Element {
         </div>
         {s.item && <div className="objeto-pista">Pulsa E</div>}
         {s.shield && <div className="objeto-escudo">Escudo activo</div>}
+        {/*
+          Las monedas de esta carrera.
+
+          La caja se llamaba «Objeto y monedas» desde el principio y las
+          monedas no estaban: no se ganaban en ningun sitio y no se
+          ensenaban en ninguno. Van aqui, debajo del objeto, porque son las
+          otras dos cosas que se recogen de la pista y porque esta esquina
+          ya esta medida y no descoloca nada.
+        */}
+        <div className="hud-monedas" title="Monedas de esta carrera">
+          <span aria-hidden="true">🍬</span>
+          <b>{s.coins}</b>
+        </div>
       </div>
 
       {/* Avisos */}

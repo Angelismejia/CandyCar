@@ -11,6 +11,7 @@ import { TRACKS, championshipPointsFor, type CharacterId, type RaceResultRow, ty
 import { MainMenu, type MenuAction } from './MainMenu.js';
 import { PerfilScreen, SettingsScreen } from './Menu.js';
 import { Personajes } from './Personajes.js';
+import { Garaje } from './Garaje.js';
 import { SubmenuJugar, SubmenuMultijugador } from './Submenus.js';
 import { SetupScreen } from './SetupScreen.js';
 import { RaceScreen } from './RaceScreenCargada.js';
@@ -47,6 +48,7 @@ type Screen =
   | 'entrenamiento'
   | 'campeonato'
   | 'personajes'
+  | 'garaje'
   | 'perfil'
   | 'ajustes'
   | 'telefono'
@@ -72,6 +74,7 @@ const PANTALLA_ANTERIOR: Partial<Record<Screen, Screen>> = {
   personajes: 'menu',
   perfil: 'menu',
   ajustes: 'menu',
+  garaje: 'menu',
   'config-carrera': 'menu',
   'config-libre': 'menu',
   'config-contrarreloj': 'modos',
@@ -224,6 +227,9 @@ export function App(): JSX.Element {
       case 'multijugador':
         setScreen('multijugador');
         break;
+      case 'garaje':
+        setScreen('garaje');
+        break;
       case 'personajes':
         setScreen('personajes');
         break;
@@ -275,6 +281,9 @@ export function App(): JSX.Element {
 
     case 'personajes':
       return <Personajes settings={settings} onChange={patchSettings} onBack={backToMenu} />;
+
+    case 'garaje':
+      return <Garaje settings={settings} onChange={patchSettings} onBack={backToMenu} />;
 
     case 'perfil':
       return <PerfilScreen settings={settings} onChange={patchSettings} onBack={backToMenu} />;

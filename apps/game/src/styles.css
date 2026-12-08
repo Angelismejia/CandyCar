@@ -596,10 +596,18 @@ button {
 
 .fila-nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(0.4rem, 1.1vw, 0.9rem);
   width: 100%;
-  max-width: 620px;
+  max-width: 760px;
+}
+
+/* El contador de monedas lleva al garaje, asi que es un boton: hay que
+   quitarle lo de boton y dejarlo igual que el chip de trofeos de al lado. */
+.chip-dato-boton {
+  border: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 .boton-caramelo {
@@ -1396,6 +1404,144 @@ button {
   transform: scale(1.12);
 }
 
+/* Un color que todavia no se ha comprado en el garaje: se ve, para que se
+   sepa que existe, pero apagado y con candado para que se vea que no esta.
+   El candado va de `::after` y no de icono porque el boton solo es el
+   circulo de color; meterle un hijo cambiaria su forma. */
+.chip-color.bloqueado {
+  position: relative;
+  cursor: not-allowed;
+  filter: grayscale(0.75) brightness(0.8);
+  opacity: 0.75;
+}
+
+.chip-color.bloqueado::after {
+  content: '🔒';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  /* El emoji pierde color con el `filter` del padre; la sombra es lo que lo
+     mantiene legible encima de cualquiera de los cuatro colores. */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+/* ---------------------------------------------------------------------------
+   Garaje
+
+   Una tarjeta por piloto, y dentro sus cuatro colores. Por piloto y no por
+   color porque un color suelto no dice nada: lo que se quiere ver es como
+   queda ese kart.
+--------------------------------------------------------------------------- */
+.garaje-cartera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.9rem;
+}
+
+.garaje-monedas {
+  font: 700 1.6rem var(--display);
+  color: var(--chocolate);
+}
+
+.garaje-monedas small {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--texto-suave);
+}
+
+.garaje-aviso {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--frambuesa);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.garaje-rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.8rem;
+}
+
+.garaje-piloto-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.7rem;
+}
+
+.garaje-retrato {
+  width: 54px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.garaje-piloto-cabecera strong {
+  display: block;
+  font: 700 1.05rem var(--display);
+  color: var(--chocolate);
+}
+
+.garaje-piloto-cabecera small {
+  color: var(--texto-suave);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.garaje-colores {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.garaje-color {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 0.45rem 0.2rem;
+  border: 2px solid var(--crema-borde);
+  border-radius: 14px;
+  background: rgba(255, 250, 243, 0.8);
+  cursor: pointer;
+}
+
+.garaje-color small {
+  font-size: 0.64rem;
+  font-weight: 900;
+  color: var(--texto-suave);
+}
+
+/* Lo que no alcanza el bolsillo se marca en rojo: es la diferencia entre
+   «esto cuesta 450» y «esto cuesta 450 y tienes 120». */
+.garaje-color .garaje-caro {
+  color: var(--frambuesa);
+}
+
+.garaje-color.tiene {
+  border-color: var(--crema-borde);
+  background: var(--blanco-calido);
+}
+
+.garaje-color.puesto {
+  border-color: var(--fresa);
+  box-shadow: var(--sombra-s);
+}
+
+.garaje-color.puesto small {
+  color: var(--fresa);
+}
+
+.garaje-muestra {
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--blanco-calido);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
 /* --- Mundos --- */
 
 .mundos {
@@ -2115,12 +2261,19 @@ input[type='checkbox'] {
   }
 }
 
-/* En vertical estrecho, los cuatro accesos pasan a 2x2: cuatro en fila
+/* En vertical estrecho, los accesos pasan a dos columnas: cinco en fila
    dejarían botones demasiado pequeños para el dedo. */
 @media (orientation: portrait) and (max-width: 440px) {
   .fila-nav {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     max-width: 320px;
+  }
+
+  /* Son cinco, impar: el último se queda solo en su fila y, centrado a
+     media anchura, parece un error. Ocupando las dos columnas se lee como
+     lo que es, el último de la lista. */
+  .fila-nav > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   .caramelo-texto {
@@ -3232,6 +3385,22 @@ input[type='checkbox'] {
   50% {
     opacity: 0.25;
   }
+}
+
+/* Las monedas de la carrera, debajo del objeto. */
+.hud-monedas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  margin-top: 0.3rem;
+  color: var(--oro);
+  font-size: 0.82rem;
+  font-weight: 900;
+}
+
+.hud-monedas span {
+  font-size: 0.9rem;
 }
 
 /* La habilidad del piloto, dentro del velocímetro. */

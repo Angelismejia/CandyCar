@@ -124,7 +124,17 @@ describe('colocación en la pista', () => {
 });
 
 describe('recogidas en carrera', () => {
-  it('los bots recogen mentas de energía sin sumar moneda de perfil', () => {
+  /*
+    Este test decia lo contrario y por eso el fallo duro tanto.
+
+    Afirmaba que recoger mentas NO sumaba monedas, y pasaba: no sumaba. Lo
+    que nadie comprobo es que tampoco sumaba ninguna otra cosa, asi que el
+    saldo del perfil nacia a cero y se quedaba a cero para siempre. El
+    juego ensenaba un contador de monedas que no podia moverse nunca.
+
+    Ahora exige justo lo contrario: cada menta vale exactamente una moneda.
+  */
+  it('cada menta recogida vale una moneda', () => {
     const sim = carreraDeBots(1);
     let mentas = 0;
     const pasos = Math.round(60 / PHYSICS_STEP);
@@ -134,7 +144,21 @@ describe('recogidas en carrera', () => {
     }
     const total = sim.racers.reduce((n, r) => n + r.progress.coins, 0);
     expect(mentas).toBeGreaterThan(10);
-    expect(total).toBe(0);
+    expect(total).toBe(mentas);
+  });
+
+  it('una carrera deja monedas de sobra para empezar a comprar en el garaje', () => {
+    // Tres vueltas, que es lo que trae por defecto una carrera rapida.
+    const sim = carreraDeBots(3, 1);
+    const pasos = Math.round(300 / PHYSICS_STEP);
+    for (let i = 0; i < pasos && sim.phase !== 'terminada'; i++) {
+      sim.fixedStep(PHYSICS_STEP);
+      sim.drainEvents();
+    }
+    // El primer color del garaje cuesta 120. Si una carrera entera no se
+    // acerca a esa cifra, el garaje seria inalcanzable y habria que mover
+    // los precios o lo que vale una menta.
+    expect(sim.racers[0]!.progress.coins).toBeGreaterThan(60);
   });
 
   it('los bots cogen objetos de las cajas y los usan', () => {

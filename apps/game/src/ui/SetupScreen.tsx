@@ -7,6 +7,7 @@ import { formatTime, loadProgression } from '../util.js';
 import { CabeceraPantalla } from './Submenus.js';
 import { Personajes } from './Personajes.js';
 import { retratoDe } from './retratos.js';
+import { pantallaCompletaSiMovil } from '../pwa/pantallaCompleta.js';
 
 const WORLD_ART: Record<TrackId, string> = {
   'candy-kingdom': '/img/worlds/world-caramelo.webp',
@@ -228,12 +229,25 @@ export function SetupScreen({
 
         <div className="barra-acciones setup-acciones">
           <button className="boton-texto" onClick={pasoAnterior}>← Volver</button>
+          {/*
+            La pantalla completa se pide en el boton de empezar, y no ya
+            dentro de la carrera: tiene que ir dentro del gesto del jugador,
+            y este es el ultimo que hay antes de ponerse a correr.
+          */}
           {paso === 'mundo' ? (
             <button className="boton-grande" onClick={() => setPaso('reglas')}>
               Elegir reglas <span aria-hidden="true">→</span>
             </button>
           ) : (
-            <button className="boton-grande" onClick={onStart}>{startLabel}</button>
+            <button
+              className="boton-grande"
+              onClick={() => {
+                pantallaCompletaSiMovil();
+                onStart();
+              }}
+            >
+              {startLabel}
+            </button>
           )}
         </div>
       </div>

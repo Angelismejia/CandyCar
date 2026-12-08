@@ -1,6 +1,7 @@
 /** Utilidades de formato y progresion guardada en el navegador. */
 
 import {
+  CHARACTERS,
   PROGRESSION_SCHEMA_VERSION,
   PROGRESSION_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
@@ -140,6 +141,19 @@ export function saveProgression(p: Progression): void {
   }
 }
 
+/**
+ * Lo que se lleva cada puesto al acabar, ademas de lo recogido en pista.
+ *
+ * Existe para que una carrera mal dada tampoco salga a cero: quien llega el
+ * ultimo ha corrido igual, y las monedas son el unico premio que hay. La
+ * diferencia entre ganar y llegar ultimo es de cuatro a uno, suficiente para
+ * que ganar importe sin que perder castigue.
+ */
+export function bonusPorPuesto(position: number): number {
+  const PREMIOS = [120, 95, 75, 60, 50, 42, 36, 30];
+  return PREMIOS[position - 1] ?? 30;
+}
+
 /** Registra el resultado de una carrera y devuelve la progresion actualizada. */
 export function recordRace(
   trackId: TrackId,
@@ -167,7 +181,7 @@ export function recordRace(
 
   p.records[trackId] = prev;
   p.racesFinished += 1;
-  p.coins += opts.coins;
+  p.coins += opts.coins + bonusPorPuesto(opts.position);
   if (opts.position === 1) {
     p.wins += 1;
     p.trophies += 1;
@@ -175,6 +189,79 @@ export function recordRace(
 
   saveProgression(p);
   return { progression: p, nuevoRecordVuelta, nuevoRecordCarrera };
+}
+
+// --- Garaje -----------------------------------------------------------------
+
+/*
+  El garaje: donde las monedas sirven para algo.
+
+  Las monedas se recogian en carrera y se guardaban desde el principio, y no
+  se podian gastar en nada. Tanto, que el menu principal llego a quitar el
+  contador para no prometer una recompensa que no llegaba.
+
+  Lo que se compra son los colores de kart que cada piloto ya trae en su
+  ficha. Se eligio eso y no inventar piezas nuevas por un motivo: los
+  colores ya existen, ya se ven en el kart 3D y ya estaban en el selector
+  —regalados—, asi que el garaje convierte algo que estaba suelto en una
+  recompensa sin pedirle al jugador que aprenda nada nuevo.
+
+  El primer color de cada piloto no se compra NUNCA. Si se pudiera quedar
+  sin colores, un jugador recien llegado se encontraria seis pilotos que no
+  puede usar, y eso no es progresion, es un peaje.
+*/
+
+/** Lo que cuesta cada color, por posicion en la ficha del piloto. */
+export const PRECIOS_COLOR = [0, 120, 260, 450] as const;
+
+/** Lo que cuesta ese color, o 0 si es el de serie. */
+export function precioColor(indice: number): number {
+  return PRECIOS_COLOR[indice] ?? PRECIOS_COLOR[PRECIOS_COLOR.length - 1]!;
+}
+
+/** ¿Puede este jugador usar ya ese color? */
+export function colorDesbloqueado(
+  progresion: Progression,
+  personaje: CharacterId,
+  indice: number,
+): boolean {
+  if (indice === 0) return true;
+  return (progresion.unlockedColors[personaje] ?? []).includes(indice);
+}
+
+/** Cuantos colores lleva desbloqueados en total, contando los de serie. */
+export function coloresDesbloqueados(progresion: Progression): number {
+  let total = CHARACTERS.length; // el de serie de cada piloto
+  for (const lista of Object.values(progresion.unlockedColors)) {
+    total += lista?.length ?? 0;
+  }
+  return total;
+}
+
+export type ResultadoCompra =
+  | { ok: true; progression: Progression }
+  | { ok: false; motivo: 'ya-lo-tienes' | 'sin-monedas' };
+
+/**
+ * Compra un color y lo guarda.
+ *
+ * Devuelve el motivo cuando no se puede en vez de un `false` pelado: la
+ * pantalla necesita decir *por que*, y «no tienes monedas suficientes» y
+ * «ya lo tienes» llevan al jugador a sitios distintos.
+ */
+export function comprarColor(personaje: CharacterId, indice: number): ResultadoCompra {
+  const p = loadProgression();
+  if (colorDesbloqueado(p, personaje, indice)) return { ok: false, motivo: 'ya-lo-tienes' };
+
+  const precio = precioColor(indice);
+  if (p.coins < precio) return { ok: false, motivo: 'sin-monedas' };
+
+  p.coins -= precio;
+  const lista = p.unlockedColors[personaje] ?? [];
+  // Ordenado para que la lista guardada no dependa del orden de compra.
+  p.unlockedColors[personaje] = [...lista, indice].sort((a, b) => a - b);
+  saveProgression(p);
+  return { ok: true, progression: p };
 }
 
 // --- Ajustes ----------------------------------------------------------------
@@ -219,7 +306,21 @@ export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+    const s = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+
+    /*
+      Si el color guardado ya no se puede usar, se vuelve al de serie.
+
+      Pasa con quien jugaba antes de que existiera el garaje: entonces los
+      cuatro colores de cada piloto estaban sueltos y se podia dejar puesto
+      cualquiera. Sin esto, ese jugador seguiria corriendo con un color que
+      la pantalla de pilotos le ensena bloqueado, que es la clase de
+      incoherencia que nadie reporta y todo el mundo nota.
+    */
+    if (!colorDesbloqueado(loadProgression(), s.character, s.kartColor)) {
+      s.kartColor = 0;
+    }
+    return s;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

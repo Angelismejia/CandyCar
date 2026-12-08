@@ -419,8 +419,23 @@ export class RaceSimulation {
         if (moneda.disponibleEn > ahora) continue;
         if (!tocando(this.track, d, lat, moneda.distance, moneda.lateral, 3)) continue;
         moneda.disponibleEn = ahora + RECARGA_MONEDA;
-        // La menta es energía de carrera, no moneda: mantiene el impulso breve
-        // que ya tenía la recogida, pero no modifica el saldo del perfil.
+        /*
+          La menta hace dos cosas: dar un empujon corto y valer una moneda.
+
+          Durante mucho tiempo solo hacia lo primero, y aqui habia un
+          comentario explicando que la menta «no modifica el saldo del
+          perfil». El resultado es que las monedas del juego NO EXISTIAN:
+          el contador del perfil nacia a cero, se sumaba cero al acabar
+          cada carrera y se quedaba a cero para siempre. No habia ninguna
+          otra forma de conseguirlas.
+
+          Ahora cuentan, que es lo que cualquiera supone al ver un circuito
+          sembrado de cosas que brillan. Vale una porque hay 78 por vuelta
+          y vuelven a salir a los 9 segundos: a una carrera de tres vueltas
+          le salen del orden de cien, y con eso el primer color del garaje
+          cuesta un par de carreras y el ultimo unas cuantas.
+        */
+        racer.progress.coins += 1;
         applyBoost(racer.sim, 0.12);
         this.events.push({ type: 'menta-recogida', racerId: id });
       }
