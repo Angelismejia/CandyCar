@@ -717,15 +717,36 @@ export class RaceEngine {
 
     // --- Dibujar -----------------------------------------------------------
     this.renderer.clear();
+
+    /*
+      El lienzo entero, en pixeles CSS. Ojo con las unidades: aqui estuvo el
+      fallo que dejo el juego injugable en el telefono tres dias.
+
+      `setViewport` de three.js recibe pixeles CSS y los multiplica el solo
+      por el pixelRatio. `canvas.width`, en cambio, YA viene multiplicado:
+      `setSize` lo calcula como ancho x pixelRatio. Pasarle `canvas.width`
+      lo multiplica dos veces, asi que la vista sale pixelRatio AL CUADRADO
+      mas grande que el lienzo.
+
+      En un ordenador el pixelRatio es 1 y uno al cuadrado es uno: no se
+      nota absolutamente nada, y por eso paso las pruebas. En un telefono es
+      2, o sea cuatro veces de mas en cada lado, y el origen de la vista en
+      OpenGL es la esquina de ABAJO A LA IZQUIERDA: lo que se veia era ese
+      cuadrante de una imagen ampliada al cuadruple. De ahi los tres
+      sintomas a la vez —todo muy cerca, el kart fuera de cuadro porque
+      estaba en el centro de la imagen de verdad, y las lineas de fuga
+      torcidas porque se mira el borde del encuadre, no el centro.
+    */
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+
     if (this.chases.length === 1) {
       this.renderer.setScissorTest(false);
-      this.renderer.setViewport(0, 0, this.canvas.width, this.canvas.height);
+      this.renderer.setViewport(0, 0, w, h);
       this.renderer.render(this.scene, this.chase.camera);
     } else {
       // Pantalla partida: una pasada por jugador, recortada a su trozo.
       // `setScissor` evita que cada pasada borre o pinte fuera de su vista.
-      const w = this.canvas.clientWidth || window.innerWidth;
-      const h = this.canvas.clientHeight || window.innerHeight;
       const vistas = this.vistas(w, h);
       this.renderer.setScissorTest(true);
       for (const [i, camara] of this.chases.entries()) {
