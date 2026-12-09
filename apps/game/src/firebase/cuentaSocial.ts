@@ -43,6 +43,7 @@ import {
   type SolicitudAmistad,
 } from '@candy-car/shared';
 import { auth, db, firebaseActivo, MOTIVO_SIN_FIREBASE } from './config.js';
+import type { CarreraParaPerfil } from '../net/carreraParaPerfil.js';
 import {
   editarPerfil,
   entrar as entrarFirebase,
@@ -50,6 +51,7 @@ import {
   salir as salirFirebase,
   type PerfilNube,
 } from './cuenta.js';
+import { guardarCarrera } from './progreso.js';
 import {
   dejarDeSeguir,
   enviarMensaje,
@@ -486,6 +488,52 @@ class CuentaSocial {
     this.session = { ...actual, perfil: { ...actual.perfil, avatar } };
     this.notify();
     return { ok: true };
+  }
+
+  /**
+   * Apunta en el perfil publico el resultado de una carrera online.
+   *
+   * Se llama con lo que ha dicho el servidor (ver `carreraParaPerfil`), no
+   * con lo que ha visto el navegador. Y solo desde las carreras online: son
+   * las unicas que el servidor ha simulado y puede respaldar.
+   *
+   * Que esto lo escriba el cliente tiene un limite honesto: quien quiera
+   * trampear puede llamar a Firestore por su cuenta. Lo que lo acota son las
+   * reglas (`estadisticasRazonables` en `firestore.rules`), que solo dejan
+   * crecer una carrera, una victoria y un podio por escritura, y no dejan
+   * empeorar la mejor vuelta ni bajarla por debajo de lo posible. Para
+   * cerrarlo del todo haria falta que escribiera el servidor, y para eso
+   * necesita credenciales de administrador de Firebase, que hoy no tiene.
+   *
+   * No devuelve error a pantalla: si falla la escritura, la carrera ya se ha
+   * jugado y lo ultimo que hace falta es un aviso tapando los resultados. El
+   * perfil se quedara como estaba.
+   */
+  async anotarCarreraOnline(carrera: CarreraParaPerfil): Promise<void> {
+    const actual = this.session;
+    if (!actual) return;
+    const uid = actual.perfil.id;
+
+    const guardada = await guardarCarrera(uid, { ...carrera, modo: 'online' });
+    if (!guardada.ok) return;
+
+    // El perfil se vuelve a leer en vez de sumar aqui: las estadisticas las
+    // calcula Firestore con `increment`, y asi lo que se ensena es lo que hay
+    // escrito de verdad y no una cuenta paralela que puede desviarse.
+    const base = db();
+    if (!base) return;
+    try {
+      const instantanea = await getDoc(doc(base, 'perfiles', uid));
+      if (!instantanea.exists()) return;
+      const perfil = instantanea.data() as PerfilNube;
+      const enMemoria = this.session;
+      if (!enMemoria || enMemoria.perfil.id !== uid) return;
+      this.session = { ...enMemoria, perfil: { ...enMemoria.perfil, stats: perfil.stats } };
+      this.notify();
+    } catch {
+      // El perfil se vera al dia la proxima vez que se abra. La carrera ya
+      // esta escrita, que es lo que importaba.
+    }
   }
 
   /**

@@ -80,12 +80,40 @@ service cloud.firestore {
       }
 
       /**
+       *  La mejor vuelta solo puede MEJORAR, y solo hasta lo posible.
+       *
+       *  Esto faltaba del todo: se acotaban carreras, victorias y monedas,
+       *  pero el tiempo de vuelta no se miraba, así que se podía escribir un
+       *  «0,001» y quedarse arriba para siempre. Y es el dato que más apetece
+       *  falsear, porque es el único que se compara contra los demás.
+       *
+       *  El suelo son diez segundos. El circuito más corto mide 1.364 m y un
+       *  kart no pasa de 55 m/s (75 con turbo, que no se sostiene una vuelta
+       *  entera), así que la vuelta más rápida que permite la física ronda los
+       *  veinte segundos. Diez deja sitio de sobra a circuitos futuros más
+       *  cortos y sigue cerrando la puerta.
+       */
+      function vueltaRazonable() {
+        let antes = resource.data.stats.mejorVueltaMs;
+        let ahora = request.resource.data.stats.mejorVueltaMs;
+        return ahora == antes
+            || (ahora is number && ahora >= 10000 && (antes == null || ahora < antes));
+      }
+
+      /**
        *  Las estadísticas solo pueden CRECER, y poco a poco.
        *
-       *  No evita que alguien decidido escriba un script que sume de uno en
-       *  uno, pero sí impide lo fácil: abrir la consola y poner 9999
-       *  victorias de una vez. La solución completa sería que las escribiera
-       *  el servidor, y queda apuntada como mejora pendiente.
+       *  Las escribe el jugador, pero con el resultado que le ha mandado el
+       *  servidor de la carrera que ha simulado él. Eso no se puede comprobar
+       *  desde aquí: una regla no sabe de dónde viene el número. Lo que sí
+       *  hace es acotar cuánto puede crecer de una vez, así que trampear deja
+       *  de ser abrir la consola y poner 9999 victorias, y pasa a ser
+       *  escribir un script que juegue mil veces seguidas.
+       *
+       *  Lo cerraría del todo que escribiera el servidor, y para eso le hacen
+       *  falta credenciales de administrador de Firebase. Queda apuntado como
+       *  mejora pendiente, igual que antes: lo que ha cambiado es que ahora el
+       *  número que se escribe sí sale de la simulación del servidor.
        */
       function estadisticasRazonables() {
         let antes = resource.data.stats;
@@ -99,7 +127,8 @@ service cloud.firestore {
             && ahora.victorias <= ahora.carreras
             && ahora.podios <= ahora.carreras
             && ahora.monedas >= antes.monedas
-            && ahora.monedas <= antes.monedas + 999;
+            && ahora.monedas <= antes.monedas + 999
+            && vueltaRazonable();
       }
 
       // Cualquiera con cuenta puede ver un perfil: es información pública

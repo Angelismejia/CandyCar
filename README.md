@@ -44,7 +44,7 @@ Abre **[candy-car-39eec.web.app](https://candy-car-39eec.web.app)** y conduce co
 | | |
 |---|---|
 | **23.000 líneas** de TypeScript estricto | en 81 archivos. Ni un `any`, ni un `@ts-ignore` |
-| **110 tests** | sobre física, habilidades, objetos, monedas, obstáculos, calidad gráfica, emparejado, cuentas y estadísticas |
+| **110 tests** | sobre física, habilidades, objetos, monedas, obstáculos, calidad gráfica, emparejado y estadísticas |
 | **5 paquetes** | 3 aplicaciones y 2 librerías, en un monorepo con workspaces |
 | **0,26 s** para abrir, **848 KB** de JavaScript | bajados desde 2.632 KB, midiendo en el navegador |
 | **6 mundos · 6 pilotos · 7 objetos** | y hasta 8 corredores por sala |
@@ -122,7 +122,7 @@ Los 110 tests cubren lo que se rompe en silencio:
 | Orientación del teléfono | 21 | Convertir los sensores en giro, con el móvil en cualquier postura |
 | Calidad gráfica | 4 | Que los tres presets vayan de menos a más de verdad, y no solo de nombre |
 | Unidades del viewport | 2 | Que nunca se le pasen píxeles de dispositivo a `setViewport`: en un monitor ese fallo no se ve, y en un móvil deja el juego injugable |
-| Estadísticas | 4 | Que las escriba el servidor con su propia simulación, y que un invitado sin cuenta no rompa nada |
+| Estadísticas | 5 | Que el palmarés salga del resultado oficial del servidor y no de la simulación del navegador, y que un invitado sin cuenta no rompa nada |
 | Obstáculos | 4 | Que en los seis mundos siempre quede hueco para pasar y ninguno caiga sobre una caja de objeto |
 | Habilidades | 5 | Que se disparen, que la recarga se respete y que usarlas no rompa el determinismo |
 | Cuentas | 1 | Alta, acceso, contraseña incorrecta y sesión recuperada |
@@ -197,17 +197,21 @@ la base de datos a mano: si la regla dice que no, no pasa. Lo que protegen:
 - Para entrar en la lista de amigos de alguien **hace falta que esa persona te
   haya mandado solicitud antes**. Sin esa condición, cualquiera podría meterse
   en la lista de quien quisiera y ganarse el derecho a escribirle.
-- Las estadísticas **no las escribe el jugador**: las escribe el servidor con
-  el resultado de la carrera que ha simulado él. Y aun así las reglas solo
-  dejan que crezcan de una en una.
+- Las estadísticas se escriben con **el resultado que manda el servidor** de
+  la carrera que ha simulado él, no con lo que haya visto el navegador. Y aun
+  así las reglas solo dejan que crezcan de una en una, y la mejor vuelta solo
+  puede mejorar y nunca bajar de lo que permite la física.
 - Un nombre de usuario, una vez cogido, **no se libera ni se reasigna**.
 - Un mensaje enviado **no se edita ni se borra**.
 
-> **Lo que falta por este lado:** las carreras contra la IA no cuentan para el
-> perfil público, y es a propósito: corren en el navegador del jugador, el
-> servidor no las ha visto y no tiene forma de comprobarlas. Se quedan en el
-> aparato, junto al monedero del garaje. En el perfil solo sale lo que el
-> servidor ha simulado él mismo.
+> **Lo que falta por este lado:** la escritura la hace el navegador, así que
+> quien quiera trampear puede llamar a la base de datos por su cuenta; lo que
+> lo acota son las reglas, no el juego. Cerrarlo del todo pide que escriba el
+> servidor, y para eso necesita credenciales de administrador de Firebase que
+> hoy no tiene. Las carreras contra la IA no cuentan para el perfil público, y
+> eso sí es a propósito: corren en el navegador, el servidor no las ha visto y
+> no tiene forma de respaldarlas. Se quedan en el aparato, junto al monedero
+> del garaje.
 
 La clave de API que aparece en `.env.production` **es pública a propósito**: va
 dentro del JavaScript que descarga cualquier jugador, así que esconderla no

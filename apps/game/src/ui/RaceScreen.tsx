@@ -13,6 +13,8 @@ import { RaceEngine, type HudSnapshot, type RaceEngineOptions } from '../engine/
 import { Hud } from './Hud.js';
 import { phoneLink } from '../net/phoneLink.js';
 import { salaCliente } from '../net/salaCliente.js';
+import { carreraParaPerfil } from '../net/carreraParaPerfil.js';
+import { accountClient } from '../firebase/cuentaSocial.js';
 import type { CarreraOnline } from '../net/carreraOnline.js';
 import { formatTime, loadLapGhost, recordRace, saveLapGhost, type GhostPoint } from '../util.js';
 import { ControlesTactiles, tieneTactil } from './ControlesTactiles.js';
@@ -134,6 +136,13 @@ export function RaceScreen({
           finishedRef.current = true;
           setFinish({ rows: filas, nuevoRecordVuelta: false, nuevoRecordCarrera: false });
           engine.setPaused(true);
+
+          // El palmares publico se escribe aqui, y solo aqui: con los
+          // resultados que acaba de mandar el servidor de la carrera que ha
+          // simulado el. Sin cuenta abierta no se escribe nada y la carrera
+          // se juega igual.
+          const paraPerfil = carreraParaPerfil(filas, online.localId, options.trackId);
+          if (paraPerfil) void accountClient.anotarCarreraOnline(paraPerfil);
         })
       : () => undefined;
 
