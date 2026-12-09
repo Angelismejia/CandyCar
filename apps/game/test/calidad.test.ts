@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { PRESETS, calidadRecomendada, type Calidad } from '../src/engine/calidad.js';
+import { PRESETS, type Calidad } from '../src/engine/calidad.js';
 
 const ORDEN: Calidad[] = ['bajo', 'medio', 'alto'];
 
@@ -44,38 +44,5 @@ describe('presets de calidad', () => {
       expect(PRESETS[q].decorado).toBeGreaterThan(0.3);
       expect(PRESETS[q].particulas).toBeGreaterThan(0.3);
     }
-  });
-});
-
-describe('qué preset le toca a cada aparato', () => {
-  it('a un móvil normal no le pone el preset alto', () => {
-    expect(calidadRecomendada({ memoria: 4, nucleos: 8, tactil: true })).toBe('medio');
-  });
-
-  it('a un móvil corto le pone el bajo', () => {
-    expect(calidadRecomendada({ memoria: 2, nucleos: 4, tactil: true })).toBe('bajo');
-  });
-
-  it('a un móvil de gama alta sí le deja el alto', () => {
-    expect(calidadRecomendada({ memoria: 8, nucleos: 8, tactil: true })).toBe('alto');
-  });
-
-  it('un escritorio normal se queda en alto', () => {
-    expect(calidadRecomendada({ memoria: 16, nucleos: 12, tactil: false })).toBe('alto');
-  });
-
-  /*
-    Safari y Firefox no implementan `deviceMemory`, así que lo normal en un
-    iPhone es no saber cuánta memoria hay. Sin dato no se puede presumir: un
-    móvil se queda en medio, que es el que no deja el juego a tirones.
-  */
-  it('sin dato de memoria, un móvil se queda en medio', () => {
-    expect(calidadRecomendada({ memoria: undefined, nucleos: undefined, tactil: true })).toBe(
-      'medio',
-    );
-  });
-
-  it('una CPU de dos núcleos manda al preset bajo aunque sea un escritorio', () => {
-    expect(calidadRecomendada({ memoria: 8, nucleos: 2, tactil: false })).toBe('bajo');
   });
 });

@@ -44,7 +44,7 @@ Abre **[candy-car-39eec.web.app](https://candy-car-39eec.web.app)** y conduce co
 | | |
 |---|---|
 | **23.000 líneas** de TypeScript estricto | en 81 archivos. Ni un `any`, ni un `@ts-ignore` |
-| **118 tests** | sobre física, habilidades, objetos, monedas, obstáculos, cámara, calidad gráfica, emparejado, cuentas y estadísticas |
+| **108 tests** | sobre física, habilidades, objetos, monedas, obstáculos, calidad gráfica, emparejado, cuentas y estadísticas |
 | **5 paquetes** | 3 aplicaciones y 2 librerías, en un monorepo con workspaces |
 | **0,26 s** para abrir, **848 KB** de JavaScript | bajados desde 2.632 KB, midiendo en el navegador |
 | **6 mundos · 6 pilotos · 7 objetos** | y hasta 8 corredores por sala |
@@ -120,8 +120,7 @@ Los 110 tests cubren lo que se rompe en silencio:
 | Objetos y monedas | 20 | Reparto según la posición, escudos, trampas, que nadie lleve dos a la vez y que una carrera dé monedas de sobra para el garaje |
 | Emparejado del móvil | 26 | Códigos, tokens de reconexión y límite de peticiones |
 | Orientación del teléfono | 21 | Convertir los sensores en giro, con el móvil en cualquier postura |
-| Calidad gráfica | 10 | Que los tres presets vayan de menos a más de verdad y que a un móvil no le toque el preset alto |
-| Cámara en el móvil | 4 | Medida en grados horizontales, que es lo que se ve: que ninguna pantalla deforme la imagen, ni a tope con turbo |
+| Calidad gráfica | 4 | Que los tres presets vayan de menos a más de verdad, y no solo de nombre |
 | Estadísticas | 4 | Que las escriba el servidor con su propia simulación, y que un invitado sin cuenta no rompa nada |
 | Obstáculos | 4 | Que en los seis mundos siempre quede hueco para pasar y ninguno caiga sobre una caja de objeto |
 | Habilidades | 5 | Que se disparen, que la recarga se respete y que usarlas no rompa el determinismo |

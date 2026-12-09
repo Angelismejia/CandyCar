@@ -1,6 +1,5 @@
 /** Utilidades de formato y progresion guardada en el navegador. */
 
-import { calidadRecomendada, pistasDeEsteAparato } from './engine/calidad.js';
 import {
   CHARACTERS,
   PROGRESSION_SCHEMA_VERSION,
@@ -306,13 +305,21 @@ export const DEFAULT_SETTINGS: Settings = {
 /**
  * Los ajustes de quien abre el juego por primera vez.
  *
- * La calidad grafica no es fija: `alto` para todo el mundo significaba que
- * un telefono de gama media arrancaba pidiendo resolucion doble, suavizado
- * y sombras de 2048. Se mira la maquina y se elige; a partir de ahi manda
- * lo que el jugador ponga en Configuracion, porque lo guardado pisa a esto.
+ * La calidad arranca en `alto` para todo el mundo, telefonos incluidos.
+ *
+ * Estuvo eligiendose sola segun la maquina, con buena intencion: un movil
+ * pedia `medio` y se ahorraba resolucion, suavizado y sombras. El problema
+ * es que `medio` apaga el suavizado y baja la resolucion de doble a 1,5, o
+ * sea poco mas de la mitad de los pixeles, y en un telefono eso se ve: los
+ * bordes salen de sierra y la imagen blanda. El juego iba a 60 fps en alto
+ * de todas formas, asi que lo unico que se notaba era lo que se perdia.
+ *
+ * Quien quiera cambiarla la tiene en Configuracion, con los tres presets, y
+ * lo que elija pisa esto. Elegir por el jugador algo que empeora lo que ve,
+ * sin que lo haya pedido y sin avisarle, no es una optimizacion.
  */
 export function defaultSettings(): Settings {
-  return { ...DEFAULT_SETTINGS, quality: calidadRecomendada(pistasDeEsteAparato()) };
+  return { ...DEFAULT_SETTINGS };
 }
 
 export function loadSettings(): Settings {

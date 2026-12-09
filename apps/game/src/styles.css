@@ -111,12 +111,7 @@ button {
 
 .pantalla {
   position: fixed;
-  /* Mismo motivo que en `.carrera`: con `inset: 0` la barra de acciones de
-     abajo se quedaba detras de la barra del navegador en un movil tumbado. */
-  inset: 0 0 auto 0;
-  /* Con respaldo, igual que en `.carrera`. */
-  height: 100vh;
-  height: 100dvh;
+  inset: 0;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
@@ -1696,23 +1691,7 @@ button {
 
 .carrera {
   position: fixed;
-  /* Alto visible, no alto del viewport.
-
-     `inset: 0` mide contra el viewport GRANDE, el que incluye la franja que
-     tapa la barra de direcciones del movil. En un telefono tumbado eso son
-     390 px de pantalla de los que el navegador se queda unos cuantos, y el
-     juego se dibujaba debajo: se perdia la parte de abajo del lienzo y los
-     botones de conducir quedaban medio fuera.
-
-     `100dvh` es el alto que de verdad se ve en cada momento, y se reajusta
-     solo cuando la barra aparece o se esconde. El lienzo se mide a si mismo
-     con un ResizeObserver, asi que al cambiar vuelve a cuadrar sin mas. */
-  inset: 0 0 auto 0;
-  /* Las dos lineas, en este orden: un navegador que no entienda `dvh`
-     ignora la segunda y se queda con `vh`, que es lo que hacia antes. Sin
-     el respaldo, ahi la altura seria cero y no se veria el juego. */
-  height: 100vh;
-  height: 100dvh;
+  inset: 0;
   background: #000;
 
   /* Conducir en el telefono es mantener el dedo pulsado y arrastrarlo, y ese
@@ -2451,144 +2430,6 @@ input[type='checkbox'] {
     padding: 0.3rem;
     transform: scale(0.78);
     transform-origin: bottom left;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Las pantallas de preparar la carrera, en un movil tumbado
-
-   «Elige tu piloto», «Elige el mundo» y «Elige las reglas» comparten
-   esqueleto: titulo, los tres pasos, el contenido y la barra de acciones.
-   En un monitor sobra alto y reparten de sobra. En un movil tumbado, con
-   390 px, no: medido en la ficha del piloto, el titulo se llevaba 61 px,
-   los pasos 44 y la barra de abajo 81. Son 186 px de marco —casi la mitad
-   de la pantalla— y al contenido le quedaban 141 para 441 que necesitaba.
-   Se veia media palabra «Candy» y el resto habia que buscarlo scrolleando,
-   incluida la habilidad del piloto, que es justo lo que se va a elegir.
-
-   Aqui el marco adelgaza y le devuelve el alto al contenido, que es lo
-   unico que el jugador ha venido a ver. El titulo sigue estando, porque
-   dice en que paso vas, pero en pequeno y sin la linea de ayuda: esa misma
-   informacion ya la dan los tres pasos de debajo, resaltados.
---------------------------------------------------------------------------- */
-@media (orientation: landscape) and (max-height: 500px) {
-  .config {
-    padding-top: max(0.5rem, env(safe-area-inset-top));
-    padding-bottom: 0.4rem;
-    gap: 0.5rem;
-  }
-
-  .cabecera-pantalla {
-    gap: 0.6rem;
-    margin-bottom: 0;
-  }
-
-  .titulo-pantalla {
-    font-size: 1.25rem;
-  }
-
-  /* La linea de ayuda («Paso 1 de 3 · Usa las flechas...») se va: lo mismo
-     lo dicen los pasos, y ocupa una fila entera que hace falta. */
-  .titulo-pantalla small {
-    display: none;
-  }
-
-  /* Van calificados con `.config` a proposito. La regla base de
-     `.setup-paso` se declara mas abajo en esta misma hoja, asi que con el
-     mismo peso ganaria ella por estar despues y esto no haria nada. */
-  .config .setup-paso {
-    padding: 0.3rem 0.5rem;
-    font-size: 0.68rem;
-  }
-
-  .config .setup-paso span {
-    width: 17px;
-    height: 17px;
-    font-size: 0.58rem;
-  }
-
-  .config .barra-acciones {
-    gap: 0.4rem;
-  }
-
-  .barra-acciones .boton-grande {
-    padding: 0.45rem 1.5rem;
-    font-size: 0.95rem;
-  }
-
-  /* Elegir mundo: que entre una fila entera de portadas con su nombre.
-     Con las medidas del monitor la primera fila acababa 39 px por debajo
-     de la barra de abajo, asi que de los seis mundos no se leia el nombre
-     de ninguno sin arrastrar. Se recortan el encabezado del panel —el
-     «El siguiente paso» ya lo dicen los tres pasos de arriba— y los
-     margenes del pie de cada tarjeta. La portada baja lo justo, de 105 a
-     88 px: es lo que se mira para elegir y es lo ultimo que conviene
-     encoger.
-
-     Van calificadas con `.config` las que tienen una regla base mas abajo
-     en esta hoja; si no, gana la de abajo por orden y esto no hace nada. */
-  .config .setup-panel-heading .hud-etiqueta {
-    display: none;
-  }
-
-  .config .setup-panel-heading {
-    margin-bottom: 0.45rem;
-  }
-
-  .config .setup-mini-piloto {
-    width: 46px;
-    height: 40px;
-  }
-
-  .config .setup-mundos .mundo-cielo {
-    height: 88px;
-  }
-
-  .config .setup-mundos .mundo-texto {
-    padding: 0.35rem 0.55rem 0.45rem;
-  }
-
-  .config .setup-mundos .mundo-sub {
-    /* Una linea: la descripcion larga se lee en el propio circuito. */
-    display: -webkit-box;
-    -webkit-line-clamp: 1;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  /* La nota del final sobra cuando el alto es el recurso escaso. */
-  .config .setup-world-note {
-    display: none;
-  }
-
-  /* Elegir reglas: el recordatorio de piloto y mundo cede alto a lo que
-     de verdad se decide aqui. Sobraban 63 px y la fila de «Dificultad»
-     quedaba debajo de la barra; encogiendo las dos miniaturas y los
-     margenes del resumen, los tres ajustes entran sin arrastrar. El
-     resumen sigue estando: solo deja de ocupar un tercio de la pantalla
-     para repetir dos cosas que se acaban de elegir. */
-  .config .setup-resumen-final {
-    padding: 0.5rem 0.75rem;
-  }
-
-  .config .setup-resumen-pareja {
-    margin-top: 0.2rem;
-    gap: 0.5rem;
-  }
-
-  .config .setup-resumen-piloto img {
-    width: 40px;
-    height: 34px;
-  }
-
-  .config .setup-resumen-mundo img {
-    width: 54px;
-    height: 34px;
-  }
-
-  /* Y el panel de los ajustes se queda con lo que acaba de liberarse. */
-  .config .setup-reglas {
-    padding: 0.6rem 0.9rem;
   }
 }
 
@@ -4746,33 +4587,23 @@ input[type='checkbox'] {
    pone unicamente cuando se juega con el dedo. En un PC el HUD no se mueve.
 --------------------------------------------------------------------------- */
 .carrera--tactil {
-  /* Valores de arranque, solo para el primer fotograma: en cuanto los
-     controles se miden a si mismos, `ControlesTactiles` los sobreescribe con
-     el alto real de cada columna. Ver el comentario de alli.
-
-     Son dos y no uno porque las dos columnas no miden igual: a la izquierda
-     solo esta el volante, y a la derecha se apilan cuatro botones. Subir el
-     minimapa lo que mide la columna derecha lo mandaba contra la posicion y
-     los tiempos. */
-  --alto-controles-izq: 86px;
-  --alto-controles-der: 172px;
+  --alto-controles: 172px;
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
   .carrera--tactil {
-    --alto-controles-izq: 64px;
-    --alto-controles-der: 152px;
+    --alto-controles: 152px;
   }
 }
 
 .carrera--tactil .hud-minimapa {
   /* Los 18 px de mas son a peticion: quedaba despejado pero demasiado pegado
      a los controles. */
-  bottom: calc(1.1rem + var(--alto-controles-izq) + 18px);
+  bottom: calc(1.1rem + var(--alto-controles) + 18px);
 }
 
 .carrera--tactil .hud-velocimetro {
-  bottom: calc(1.1rem + var(--alto-controles-der));
+  bottom: calc(1.1rem + var(--alto-controles));
 }
 
 /* ---------------------------------------------------------------------------
@@ -4926,47 +4757,11 @@ input[type='checkbox'] {
 .tactil-gas.pulsado { background: rgba(232,62,117,.88); transform: scale(.96); }
 .tactil-gas { min-width: 88px; min-height: 64px; border-radius: 20px; background: rgba(50,145,85,.78); font-size: 14px; }
 
-/* ---------------------------------------------------------------------------
-   El velocímetro, compacto en horizontal de móvil
-
-   Un móvil tumbado da 390 px de alto y la columna derecha se los reparte
-   entre el botón de pausa (52), el velocímetro y los controles de conducir
-   (200). No cabe todo, así que el velocímetro adelgaza: fuera la etiqueta de
-   la cámara —se consulta una vez y se recuerda— y los números, más pequeños.
-
-   En vertical y en el PC se queda como estaba: allí sobra alto.
---------------------------------------------------------------------------- */
 @media (orientation: landscape) and (max-height: 500px) {
-  .carrera--tactil .hud-velocimetro .hud-etiqueta:last-child {
-    display: none;
-  }
-
-  .carrera--tactil .hud-kmh {
-    font-size: 1.6rem;
-  }
-
-  .carrera--tactil .hud-velocimetro {
-    min-width: 104px;
-    padding: 0.25rem 0.45rem;
-  }
-
-  .carrera--tactil .hud-barra {
-    height: 7px;
-    margin-top: 0.18rem;
-  }
-}
-
-@media (orientation: landscape) and (max-height: 500px) {
-  .tactil-volante { height: 54px; }
-  .tactil-gas { min-height: 50px; }
-  /* 44 px es el minimo que se acierta con el pulgar sin mirar, y en una
-     carrera nadie mira donde pone el dedo. Estaban en 36 y se fallaban.
-     El hueco sale de encoger un poco el volante y el acelerador, que son
-     mucho mas grandes que el objetivo minimo. */
-  .tactil-boton,
-  .tactil-der .tactil-boton { min-height: 44px; }
-  .tactil-der { gap: 6px; }
-  .tactil-fila-menor { gap: 6px; }
+  .tactil-volante { height: 58px; }
+  .tactil-gas { min-height: 52px; }
+  .tactil-boton { min-height: 46px; }
+  .tactil-der .tactil-boton { min-height: 36px; }
 }
 
 .youtube-musica-global {

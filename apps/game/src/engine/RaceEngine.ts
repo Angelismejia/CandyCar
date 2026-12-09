@@ -451,9 +451,7 @@ export class RaceEngine {
     const vistas = this.vistas(w, h);
     for (const [i, camara] of this.chases.entries()) {
       const vista = vistas[i] ?? vistas[0]!;
-      // Se le pasan los dos lados y no la proporcion ya hecha: la camara
-      // tambien necesita saber si la vista es PEQUENA, no solo su forma.
-      camara.resize(vista[2], vista[3]);
+      camara.resize(vista[2] / Math.max(vista[3], 1));
     }
   }
 

@@ -11,10 +11,11 @@
  * y las partículas eran idénticos. Así que «medio» no bajaba lo que de
  * verdad cuesta en un móvil.
  *
- * **Y el preset por defecto era «alto» para todo el mundo.** Un teléfono
- * de gama media abría el juego pidiendo resolución doble, suavizado y
- * sombras de 2048. Ahora el que se elige la primera vez depende de la
- * máquina; a partir de ahí manda lo que el jugador diga en Configuración.
+ * El preset de serie sigue siendo «alto», también en el teléfono. Hubo un
+ * rato en que se elegía solo según la máquina y a cualquier móvil le tocaba
+ * «medio»; se quitó porque «medio» apaga el suavizado y baja la resolución
+ * a poco más de la mitad de los píxeles, y eso en un teléfono se ve. Quien
+ * quiera cambiarlo lo tiene en Configuración.
  */
 
 export type Calidad = 'bajo' | 'medio' | 'alto';
@@ -79,51 +80,3 @@ export const PRESETS: Record<Calidad, PresetCalidad> = {
     particulas: 1,
   },
 };
-
-/** Lo que el navegador dice de la maquina. Separado para poder probarlo. */
-export interface PistasDelAparato {
-  /** `navigator.deviceMemory`, en GB. No lo traen ni Safari ni Firefox. */
-  memoria?: number | undefined;
-  /** Nucleos de CPU. */
-  nucleos?: number | undefined;
-  /** true si se maneja con el dedo. */
-  tactil: boolean;
-}
-
-/**
- * Que preset conviene a esta maquina.
- *
- * Se mira el aparato y no la velocidad real, porque hay que decidirlo
- * antes de dibujar el primer fotograma. Ante la duda se elige el de en
- * medio: pasarse de alto deja el juego a tirones en un movil, y pasarse de
- * bajo lo deja feo en un monitor, y lo primero se nota mucho mas.
- */
-export function calidadRecomendada(pistas: PistasDelAparato): Calidad {
-  const { memoria, nucleos, tactil } = pistas;
-
-  // Señales claras de aparato corto, venga de donde venga.
-  if ((memoria !== undefined && memoria <= 2) || (nucleos !== undefined && nucleos <= 2)) {
-    return 'bajo';
-  }
-
-  if (tactil) {
-    // Un movil con 8 GB y ocho nucleos aguanta el preset alto de sobra.
-    if ((memoria ?? 0) >= 8 && (nucleos ?? 0) >= 8) return 'alto';
-    return 'medio';
-  }
-
-  // Escritorio: alto, salvo que la maquina ya se haya delatado arriba.
-  return 'alto';
-}
-
-/** Las pistas de este navegador. */
-export function pistasDeEsteAparato(): PistasDelAparato {
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  let tactil = false;
-  try {
-    tactil = window.matchMedia('(pointer: coarse)').matches;
-  } catch {
-    tactil = 'ontouchstart' in window;
-  }
-  return { memoria: nav.deviceMemory, nucleos: nav.hardwareConcurrency, tactil };
-}
