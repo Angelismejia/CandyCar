@@ -18,6 +18,22 @@ Física propia, multijugador con servidor autoritativo y tu teléfono como volan
 
 </div>
 
+<div align="center">
+
+[Pruébalo en 30 segundos](#pruébalo-en-30-segundos) ·
+[En números](#el-proyecto-en-números) ·
+[Qué tiene](#qué-tiene) ·
+[Cómo está hecho](#cómo-está-hecho) ·
+[Cómo está probado](#cómo-está-probado) ·
+[Dónde vive](#dónde-vive) ·
+[Seguridad](#contraseñas-y-seguridad) ·
+[Jugar](#jugar) ·
+[Configuración](#configuración) ·
+[Comandos](#comandos) ·
+[Qué falta](#qué-falta)
+
+</div>
+
 ---
 
 ## Pruébalo en 30 segundos
@@ -86,6 +102,10 @@ packages/
   physics/       el motor del kart y de la carrera
 ```
 
+Aquí abajo están las tres decisiones que explican la forma del código. El
+recorrido largo —qué pieza puede importar qué, y por qué— está en
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ### Tres decisiones que explican el resto
 
 **1 · La física es propia, no una librería.**
@@ -125,7 +145,9 @@ Los 110 tests cubren lo que se rompe en silencio:
 | Estadísticas | 5 | Que el palmarés salga del resultado oficial del servidor y no de la simulación del navegador, y que un invitado sin cuenta no rompa nada |
 | Obstáculos | 4 | Que en los seis mundos siempre quede hueco para pasar y ninguno caiga sobre una caja de objeto |
 | Habilidades | 5 | Que se disparen, que la recarga se respete y que usarlas no rompa el determinismo |
-| Cuentas | 1 | Alta, acceso, contraseña incorrecta y sesión recuperada |
+
+Esa tabla es la salida real de `npm test`: suma 110 y no hay ningún test
+desactivado ni saltado.
 
 Y lo que un test no alcanza —lo que se ve— **se mide en un navegador de
 verdad**, no a ojo. De ahí salieron varios de los fallos corregidos:
@@ -213,9 +235,16 @@ la base de datos a mano: si la regla dice que no, no pasa. Lo que protegen:
 > no tiene forma de respaldarlas. Se quedan en el aparato, junto al monedero
 > del garaje.
 
-La clave de API que aparece en `.env.production` **es pública a propósito**: va
-dentro del JavaScript que descarga cualquier jugador, así que esconderla no
-tendría sentido. Lo que de verdad protege son las reglas de arriba.
+La clave de API de Firebase **es pública a propósito**: viaja dentro del
+JavaScript que descarga cualquier jugador, así que esconderla no tendría
+sentido. Lo que de verdad protege son las reglas de arriba.
+
+Aun así no está guardada en el repositorio. El despliegue escribe el
+`.env.production` pidiéndole a Firebase la configuración del proyecto
+([`scripts/escribir-env-firebase.mjs`](scripts/escribir-env-firebase.mjs)),
+porque los escáneres de secretos no distinguen una clave web de Firebase de una
+de servidor: abrirían una alerta recomendando revocarla, y revocarla rompería
+el juego.
 
 
 ---
@@ -247,6 +276,9 @@ convierte en volante: lo giras como si fuera el timón de verdad.
 > levanta el servidor con certificado para que funcione. La primera vez el móvil
 > avisa de que el certificado no es de una autoridad conocida — es normal, lo
 > firma tu propio PC. Le dices «continuar» y listo.
+
+Si algo no funciona —el permiso de movimiento, el certificado, la red—, el
+caso por caso está en [docs/PHONE_CONTROLLER.md](docs/PHONE_CONTROLLER.md).
 
 ### Jugar directamente en el celular
 
@@ -282,6 +314,20 @@ Copia `apps/game/.env.example` a `apps/game/.env` y rellena lo que necesites.
 IA, funciona el volante del móvil y se juega online. Solo se desactiva la parte
 social, para que nadie necesite crear un proyecto propio de Firebase antes de
 poder clonar el repositorio y programar.
+
+Hay tres plantillas, una por pieza:
+
+| Archivo | Qué configura |
+|---|---|
+| `apps/game/.env.example` | Las claves del proyecto de Firebase que usa el juego |
+| `apps/controller/.env.example` | Las mismas, para el volante del móvil |
+| `.env.example` (raíz) | El servidor de carreras: puerto, orígenes permitidos y minutos que vale un emparejamiento |
+
+El único con truco es `PUBLIC_BASE_URL`, del servidor: es la dirección que va
+*dentro* del código QR, así que no puede ser `localhost` —el teléfono no sabría
+resolverlo—. Si lo dejas vacío, el servidor busca solo la IP de tu equipo en la
+red local, que es lo que quieres en casa; se rellena a mano cuando esa IP no
+vale, por ejemplo al pasar por un túnel `https`.
 
 
 ---
