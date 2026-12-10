@@ -72,15 +72,6 @@ export interface SolicitudAmistad {
   enviada: number;
 }
 
-/** Un mensaje de chat. */
-export interface Mensaje {
-  id: string;
-  /** Id del perfil que lo envió. */
-  autor: string;
-  texto: string;
-  enviado: number;
-}
-
 /** Sesión abierta, tal y como la ve el cliente. */
 export interface Sesion {
   token: string;
@@ -100,11 +91,20 @@ export const LIMITES = {
   claveMin: 6,
   claveMax: 128,
   mensajeMax: 400,
-  /** Mensajes guardados por conversación. */
+  /*
+    Los tres de aquí abajo los aplicaba el servidor de cuentas propio, que ya
+    no existe: los perfiles y el chat viven en Firestore. HOY NO LOS APLICA
+    NADIE, y se quedan escritos justamente por eso, para que el hueco esté a
+    la vista y no haya que deducirlo. Para que vuelvan a valer hay que
+    llevarlos a `firestore.rules`, que es lo único que se ejecuta donde el
+    jugador no manda; ponerlos en la pantalla no sirve, porque cualquiera
+    puede llamar a la base de datos sin pasar por ella.
+  */
+  /** Mensajes guardados por conversación. Sin aplicar: la colección crece. */
   historialMax: 200,
-  /** Mensajes por minuto y persona. */
+  /** Mensajes por minuto y persona. Sin aplicar: no hay freno al spam. */
   mensajesPorMinuto: 30,
-  /** Máximo de amigos. */
+  /** Máximo de amigos. Sin aplicar. */
   amigosMax: 200,
   /** Tamaño máximo del avatar en caracteres de data URL (~40 KB). */
   avatarMax: 60000,
@@ -137,63 +137,6 @@ export function validarClave(clave: string): string | null {
   if (clave.length > LIMITES.claveMax) return 'Esa contraseña es demasiado larga.';
   return null;
 }
-
-// ---------------------------------------------------------------------------
-// Eventos
-// ---------------------------------------------------------------------------
-
-/** Lo que envía el cliente. */
-export const CUENTA = {
-  registrar: 'cuenta:registrar',
-  entrar: 'cuenta:entrar',
-  cambiarClave: 'cuenta:cambiar-clave',
-  reanudar: 'cuenta:reanudar',
-  salir: 'cuenta:salir',
-  editar: 'cuenta:editar',
-  buscar: 'cuenta:buscar',
-  verPerfil: 'cuenta:ver-perfil',
-  /*
-    Aqui habia un `registrarCarrera` con el que el cliente mandaba su
-    puesto y sus monedas para que se le apuntaran en el perfil. Esta
-    quitado: lo que uno dice de si mismo no es un resultado. Las
-    estadisticas publicas las escribe ahora el servidor al terminar la
-    carrera que ha simulado el, en `anotarResultadosEnPerfiles`, y manda
-    el perfil actualizado por `SOCIAL_SRV.perfil`.
-  */
-} as const;
-
-export const SOCIAL = {
-  seguir: 'social:seguir',
-  dejarDeSeguir: 'social:dejar-de-seguir',
-  pedirAmistad: 'social:pedir-amistad',
-  responderAmistad: 'social:responder-amistad',
-  quitarAmigo: 'social:quitar-amigo',
-  listaAmigos: 'social:lista-amigos',
-  solicitudes: 'social:solicitudes',
-  enviarMensaje: 'social:enviar-mensaje',
-  historial: 'social:historial',
-  marcarLeido: 'social:marcar-leido',
-} as const;
-
-/** Lo que envía el servidor. */
-export const SOCIAL_SRV = {
-  sesion: 'socialsrv:sesion',
-  amigos: 'socialsrv:amigos',
-  solicitudes: 'socialsrv:solicitudes',
-  mensaje: 'socialsrv:mensaje',
-  historial: 'socialsrv:historial',
-  presencia: 'socialsrv:presencia',
-  /**
-   * Perfil actualizado, empujado por el servidor.
-   *
-   * Hace falta porque el jugador ya no se apunta sus propias carreras: se
-   * las apunta el servidor, y sin esto el menu seguiria ensenando las
-   * estadisticas de cuando entro hasta que cerrara y volviera a abrir. Se
-   * manda al acabar la carrera, a los sockets de esa cuenta.
-   */
-  perfil: 'socialsrv:perfil',
-  error: 'socialsrv:error',
-} as const;
 
 export interface RespuestaCuenta {
   ok: boolean;

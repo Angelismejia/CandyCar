@@ -43,7 +43,7 @@ Abre **[candy-car-39eec.web.app](https://candy-car-39eec.web.app)** y conduce co
 
 | | |
 |---|---|
-| **23.000 líneas** de TypeScript estricto | en 81 archivos. Ni un `any`, ni un `@ts-ignore` |
+| **23.200 líneas** de TypeScript estricto | en 86 archivos. Ni un `any`, ni un `@ts-ignore` |
 | **110 tests** | sobre física, habilidades, objetos, monedas, obstáculos, calidad gráfica, emparejado y estadísticas |
 | **5 paquetes** | 3 aplicaciones y 2 librerías, en un monorepo con workspaces |
 | **0,26 s** para abrir, **848 KB** de JavaScript | bajados desde 2.632 KB, midiendo en el navegador |

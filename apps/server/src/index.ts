@@ -34,17 +34,8 @@ import {
   type InputState,
 } from '@candy-car/shared';
 
-import {
-  CUENTA,
-  SOCIAL,
-  SOCIAL_SRV,
-  type Presencia,
-} from '@candy-car/shared';
-import { AlmacenCuentas } from './cuentas.js';
-import { Social } from './social.js';
 import { PairingRegistry } from './pairing.js';
-import { RoomRegistry, sanearAjustes, type Room } from './rooms.js';
-import { anotarResultadosEnPerfiles } from './estadisticas.js';
+import { RoomRegistry, sanearAjustes } from './rooms.js';
 import { buildControllerUrl, controllerPath, resolveBaseUrl } from './network.js';
 import { obtenerCertificado } from './cert.js';
 
@@ -84,45 +75,6 @@ app.use(express.json({ limit: '32kb' }));
 
 const registry = new PairingRegistry(TTL_MINUTOS * 60 * 1000);
 const salas = new RoomRegistry();
-const cuentas = new AlmacenCuentas(path.join(raizProyecto, 'data', 'cuentas.json'));
-const social = new Social(cuentas);
-
-/**
- * Sesiones abiertas por socket.
- *
- * Se guarda aparte del almacén porque una misma cuenta puede estar abierta en
- * dos sitios (el PC y el móvil), y cada conexión necesita saber quién es sin
- * que una cierre la de la otra.
- */
-const sesionDeSocket = new Map<string, string>();
-
-/** Sockets conectados por cuenta, para avisar a quien toque. */
-const socketsDeCuenta = new Map<string, Set<string>>();
-
-function cuentaDeSocket(socketId: string) {
-  const token = sesionDeSocket.get(socketId);
-  return cuentas.cuentaPorToken(token);
-}
-
-function registrarSocket(socketId: string, cuentaId: string): void {
-  let conjunto = socketsDeCuenta.get(cuentaId);
-  if (!conjunto) {
-    conjunto = new Set();
-    socketsDeCuenta.set(cuentaId, conjunto);
-  }
-  conjunto.add(socketId);
-}
-
-function olvidarSocket(socketId: string, cuentaId: string): boolean {
-  const conjunto = socketsDeCuenta.get(cuentaId);
-  if (!conjunto) return true;
-  conjunto.delete(socketId);
-  if (conjunto.size === 0) {
-    socketsDeCuenta.delete(cuentaId);
-    return true;
-  }
-  return false;
-}
 
 // --- Comprobacion de salud ---------------------------------------------------
 /*
@@ -151,7 +103,6 @@ app.get('/health', (req, res) => {
     uptime: Math.round(process.uptime()),
     ...registry.stats,
     ...salas.stats,
-    ...cuentas.stats,
   });
 });
 
@@ -583,235 +534,7 @@ io.on('connection', (socket) => {
   // ---------------------------------------------------------------------
   // Desconexiones
   // ---------------------------------------------------------------------
-  // ---------------------------------------------------------------------
-  // Cuentas (opcionales) y vida social
-  // ---------------------------------------------------------------------
-
-  /** Avisa a una cuenta en todos los sitios donde tenga sesión abierta. */
-  const avisar = (cuentaId: string, evento: string, carga: unknown): void => {
-    const sockets = socketsDeCuenta.get(cuentaId);
-    if (!sockets) return;
-    for (const sid of sockets) io.to(sid).emit(evento, carga);
-  };
-
-  /** Reenvía a cada amigo su lista actualizada. */
-  const refrescarAmigos = (cuentaId: string): void => {
-    const cuenta = cuentas.porId(cuentaId);
-    if (!cuenta) return;
-    avisar(cuentaId, SOCIAL_SRV.amigos, social.listaAmigos(cuenta));
-    avisar(cuentaId, SOCIAL_SRV.solicitudes, social.solicitudesDe(cuenta));
-  };
-
-  /** Cambia la presencia y se lo cuenta a los amigos. */
-  const cambiarPresencia = (cuentaId: string, estado: Presencia): void => {
-    cuentas.marcarPresencia(cuentaId, estado);
-    const cuenta = cuentas.porId(cuentaId);
-    if (!cuenta) return;
-    for (const amigoId of social.amigosDe(cuenta)) {
-      avisar(amigoId, SOCIAL_SRV.presencia, { id: cuentaId, presencia: estado });
-      const amigo = cuentas.porId(amigoId);
-      if (amigo) avisar(amigoId, SOCIAL_SRV.amigos, social.listaAmigos(amigo));
-    }
-  };
-
-  /** Deja al socket dentro de una sesión y manda su estado inicial. */
-  const abrirSesionEnSocket = (token: string, cuentaId: string): void => {
-    sesionDeSocket.set(socket.id, token);
-    registrarSocket(socket.id, cuentaId);
-    cambiarPresencia(cuentaId, 'conectado');
-    refrescarAmigos(cuentaId);
-  };
-
-  socket.on(CUENTA.registrar, async (payload: unknown, ack?: (r: unknown) => void) => {
-    const { usuario, clave, nombre, personaje } = (payload ?? {}) as Record<string, unknown>;
-    const r = await cuentas.registrar(
-      String(usuario ?? ''),
-      String(clave ?? ''),
-      String(nombre ?? ''),
-      String(personaje ?? 'candy'),
-    );
-    if (r.ok && r.sesion) abrirSesionEnSocket(r.sesion.token, r.sesion.perfil.id);
-    ack?.(r);
-  });
-
-  socket.on(CUENTA.entrar, async (payload: unknown, ack?: (r: unknown) => void) => {
-    const { usuario, clave } = (payload ?? {}) as Record<string, unknown>;
-    const r = await cuentas.entrar(String(usuario ?? ''), String(clave ?? ''));
-    if (r.ok && r.sesion) abrirSesionEnSocket(r.sesion.token, r.sesion.perfil.id);
-    ack?.(r);
-  });
-
-  socket.on(CUENTA.cambiarClave, async (payload: unknown, ack?: (r: unknown) => void) => {
-    const token = sesionDeSocket.get(socket.id);
-    if (!token || !cuentas.cuentaPorToken(token)) {
-      ack?.({ ok: false, error: 'Inicia sesión para cambiar tu contraseña.' });
-      return;
-    }
-    const { claveActual, claveNueva } = (payload ?? {}) as Record<string, unknown>;
-    ack?.(await cuentas.cambiarClave(token, String(claveActual ?? ''), String(claveNueva ?? '')));
-  });
-
-  socket.on(CUENTA.reanudar, (payload: unknown, ack?: (r: unknown) => void) => {
-    const token = String((payload as { token?: string })?.token ?? '');
-    const sesion = cuentas.reanudar(token);
-    if (!sesion) {
-      ack?.({ ok: false, error: 'La sesión ha caducado.' });
-      return;
-    }
-    abrirSesionEnSocket(sesion.token, sesion.perfil.id);
-    ack?.({ ok: true, sesion });
-  });
-
-  socket.on(CUENTA.salir, () => {
-    const token = sesionDeSocket.get(socket.id);
-    const cuenta = cuentas.cuentaPorToken(token);
-    if (token) cuentas.cerrarSesion(token);
-    sesionDeSocket.delete(socket.id);
-    if (cuenta && olvidarSocket(socket.id, cuenta.id)) {
-      cambiarPresencia(cuenta.id, 'desconectado');
-    }
-  });
-
-  socket.on(CUENTA.editar, (payload: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return ack?.({ ok: false, error: 'No has iniciado sesión.' });
-    const { nombre, bio, avatar, personaje } = (payload ?? {}) as Record<string, unknown>;
-    const perfil = cuentas.editar(cuenta, {
-      nombre: typeof nombre === 'string' ? nombre : undefined,
-      bio: typeof bio === 'string' ? bio : undefined,
-      avatar: avatar === null || typeof avatar === 'string' ? (avatar as string | null) : undefined,
-      personaje: typeof personaje === 'string' ? personaje : undefined,
-    });
-    ack?.({ ok: true, perfil });
-  });
-
-  socket.on(CUENTA.buscar, (payload: unknown, ack?: (r: unknown) => void) => {
-    const texto = String((payload as { texto?: string })?.texto ?? '');
-    const quienBusca = cuentaDeSocket(socket.id);
-    ack?.(cuentas.buscar(texto).map((perfil) => social.perfilCon(quienBusca, perfil.id)).filter(Boolean));
-  });
-
-  socket.on(CUENTA.verPerfil, (payload: unknown, ack?: (r: unknown) => void) => {
-    const id = String((payload as { id?: string })?.id ?? '');
-    ack?.(social.perfilCon(cuentaDeSocket(socket.id), id));
-  });
-
-  // --- Seguir --------------------------------------------------------
-
-  socket.on(SOCIAL.seguir, (payload: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return ack?.({ ok: false, error: 'No has iniciado sesión.' });
-    const id = String((payload as { id?: string })?.id ?? '');
-    const r = social.seguir(cuenta, id);
-    ack?.({ ...r, perfil: social.perfilCon(cuenta, id) });
-  });
-
-  socket.on(SOCIAL.dejarDeSeguir, (payload: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return ack?.({ ok: false });
-    const id = String((payload as { id?: string })?.id ?? '');
-    social.dejarDeSeguir(cuenta, id);
-    ack?.({ ok: true, perfil: social.perfilCon(cuenta, id) });
-  });
-
-  // --- Amistad -------------------------------------------------------
-
-  socket.on(SOCIAL.pedirAmistad, (payload: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return ack?.({ ok: false, error: 'No has iniciado sesión.' });
-    const id = String((payload as { id?: string })?.id ?? '');
-    const r = social.pedirAmistad(cuenta, id);
-    ack?.({ ...r, perfil: social.perfilCon(cuenta, id) });
-    if (r.ok) {
-      refrescarAmigos(cuenta.id);
-      refrescarAmigos(id);
-    }
-  });
-
-  socket.on(SOCIAL.responderAmistad, (payload: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return ack?.({ ok: false });
-    const { id, aceptar } = (payload ?? {}) as { id?: string; aceptar?: boolean };
-    const r = social.responderAmistad(cuenta, String(id ?? ''), aceptar === true);
-    ack?.(r);
-    if (r.ok) {
-      refrescarAmigos(cuenta.id);
-      if (id) refrescarAmigos(id);
-    }
-  });
-
-  socket.on(SOCIAL.quitarAmigo, (payload: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return ack?.({ ok: false });
-    const id = String((payload as { id?: string })?.id ?? '');
-    social.quitarAmigo(cuenta, id);
-    ack?.({ ok: true });
-    refrescarAmigos(cuenta.id);
-    refrescarAmigos(id);
-  });
-
-  socket.on(SOCIAL.listaAmigos, (_p: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    ack?.(cuenta ? social.listaAmigos(cuenta) : []);
-  });
-
-  socket.on(SOCIAL.solicitudes, (_p: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    ack?.(cuenta ? social.solicitudesDe(cuenta) : []);
-  });
-
-  // --- Chat ----------------------------------------------------------
-
-  socket.on(SOCIAL.enviarMensaje, (payload: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return ack?.({ ok: false, error: 'No has iniciado sesión.' });
-    const { para, texto } = (payload ?? {}) as { para?: string; texto?: string };
-    const r = social.enviarMensaje(cuenta, String(para ?? ''), String(texto ?? ''));
-    ack?.(r);
-    if (!r.ok || !r.mensaje) return;
-
-    // El mensaje llega a los dos lados: a quien lo recibe y a las demás
-    // sesiones de quien lo manda, para que el chat esté igual en todas.
-    const sobre = { con: cuenta.id, mensaje: r.mensaje };
-    avisar(String(para), SOCIAL_SRV.mensaje, sobre);
-    avisar(cuenta.id, SOCIAL_SRV.mensaje, { con: String(para), mensaje: r.mensaje });
-    refrescarAmigos(String(para));
-    refrescarAmigos(cuenta.id);
-  });
-
-  socket.on(SOCIAL.historial, (payload: unknown, ack?: (r: unknown) => void) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return ack?.([]);
-    const con = String((payload as { con?: string })?.con ?? '');
-    ack?.(social.historial(cuenta, con));
-  });
-
-  socket.on(SOCIAL.marcarLeido, (payload: unknown) => {
-    const cuenta = cuentaDeSocket(socket.id);
-    if (!cuenta) return;
-    const con = String((payload as { con?: string })?.con ?? '');
-    cuentas.marcarLeido(cuenta.id, con);
-    avisar(cuenta.id, SOCIAL_SRV.amigos, social.listaAmigos(cuenta));
-  });
-
   socket.on('disconnect', () => {
-    // ¿Tenía sesión abierta?
-    const cuentaSesion = cuentaDeSocket(socket.id);
-    sesionDeSocket.delete(socket.id);
-    if (cuentaSesion && olvidarSocket(socket.id, cuentaSesion.id)) {
-      cuentas.marcarPresencia(cuentaSesion.id, 'desconectado');
-      for (const amigoId of social.amigosDe(cuentaSesion)) {
-        const sockets = socketsDeCuenta.get(amigoId);
-        if (!sockets) continue;
-        for (const sid of sockets) {
-          io.to(sid).emit(SOCIAL_SRV.presencia, {
-            id: cuentaSesion.id,
-            presencia: 'desconectado',
-          });
-        }
-      }
-    }
-
     // ¿Estaba en una sala de multijugador?
     const enSala = salas.desconectar(socket.id);
     if (enSala) {
@@ -867,20 +590,19 @@ setInterval(() => {
 
     const termino = sala.tick();
     if (termino) {
-      // Las estadisticas publicas las escribe el servidor con SU
-      // resultado. Ver `estadisticas.ts` para el porque.
-      anotarResultadosEnPerfiles(
-        sala,
-        (socketId) => cuentaDeSocket(socketId),
-        (cuenta, datos) => {
-          const perfil = cuentas.registrarCarrera(cuenta, datos);
-          // Y se le manda el perfil ya sumado: el jugador no se apunta
-          // nada, asi que si no se le dice, no lo sabe.
-          for (const sid of socketsDeCuenta.get(cuenta.id) ?? []) {
-            io.to(sid).emit(SOCIAL_SRV.perfil, perfil);
-          }
-        },
-      );
+      /*
+       * El resultado se manda y aqui se acaba el trabajo del servidor.
+       *
+       * Las estadisticas publicas las escribe el jugador en su perfil de
+       * Firestore, pero con ESTO: con los resultados que acaba de calcular
+       * la simulacion de aqui, no con lo que haya visto su navegador. Ver
+       * `carreraParaPerfil` en el juego.
+       *
+       * Antes se anotaban tambien aqui, en un almacen de cuentas propio.
+       * Sobraba por dos lados: las cuentas se mudaron a Firebase y ningun
+       * cliente volvia a leer ese almacen, y el disco de Render es efimero,
+       * asi que lo que se escribia duraba hasta el siguiente despliegue.
+       */
       io.to(`sala:${sala.code}`).emit(SALA_SRV.resultados, sala.resultados);
       io.to(`sala:${sala.code}`).emit(SALA_SRV.estado, sala.estado());
       continue;

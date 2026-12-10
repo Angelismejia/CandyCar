@@ -111,7 +111,7 @@ function sesionDe(user: User, perfil: PerfilNube): Sesion {
   return {
     token: user.uid,
     perfil: perfilPublico(perfil),
-    expira: Date.now() + 60 * 24 * 60 * 60 * 1000,
+    expira: Date.now() + LIMITES.sesionDias * 24 * 60 * 60 * 1000,
   };
 }
 
